@@ -1,6 +1,6 @@
 extends SceneTree
 
-## ตรวจโมเดล 3 มิติ (.glb) ใน assets/models/ เทียบกับตาราง GDD หัวข้อ 13.1
+## ตรวจโมเดล 3 มิติ (.glb) ใน Game-Asset/Model/ เทียบกับตาราง GDD หัวข้อ 13.1
 ## แล้วถ่ายภาพโมเดลทั้งหมดเรียงกันบนพื้น ให้ AI เปิดดูงานได้
 ## ต้องเปิดหน้าต่าง (ห้ามใส่ --headless เพราะ headless ไม่วาดภาพ)
 ##
@@ -8,7 +8,7 @@ extends SceneTree
 ##
 ## ตัวอย่าง:
 ##   godot --path . -s res://tools/preview_models.gd
-##   godot --path . -s res://tools/preview_models.gd -- assets/models/characters screenshots/models_char.png
+##   godot --path . -s res://tools/preview_models.gd -- Game-Asset/Model/characters screenshots/models_char.png
 ##
 ## ผลที่พิมพ์ออกมา (ต่อไฟล์): ขนาดจริง กว้าง x สูง x ลึก (เมตร), ฐานอยู่ที่ y เท่าไร, จำนวนสามเหลี่ยม,
 ## ขนาดไฟล์, ท่าทางที่มี และปัญหา: MISSING SIZE BASE TRIS FILESIZE BROKEN
@@ -21,7 +21,7 @@ const MAX_FILE_MB := 3.0
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var folder: String = args[0] if args.size() > 0 else "assets/models"
+	var folder: String = args[0] if args.size() > 0 else "Game-Asset/Model"
 	var out_path: String = args[1] if args.size() > 1 else "screenshots/models.png"
 	_run(folder.trim_prefix("res://"), out_path)
 
@@ -222,12 +222,12 @@ func _collect(dir_path: String, out: Array[String]) -> void:
 		_collect(dir_path.path_join(d), out)
 
 
-## อ่านแถว "| assets/models/... | 1.6 × 1.0 × 0.7 |" หรือ "| ... | สูง 1.75 |" จาก docs/GDD.md
+## อ่านแถว "| Game-Asset/Model/... | 1.6 × 1.0 × 0.7 |" หรือ "| ... | สูง 1.75 |" จาก docs/GDD.md
 func _read_gdd_list() -> Dictionary:
 	var result := {}
 	var text := FileAccess.get_file_as_string("res://docs/GDD.md")
 	for line in text.split("\n"):
-		if not line.begins_with("| assets/models/"):
+		if not line.begins_with("| Game-Asset/Model/"):
 			continue
 		var cols := line.split("|")
 		if cols.size() < 3:

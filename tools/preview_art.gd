@@ -1,6 +1,6 @@
 extends SceneTree
 
-## รวมภาพ UI แบบ SVG ใน assets/ui/ เป็นภาพเดียว เพื่อเปิดดูภาพทั้งชุดได้ในภาพเดียว
+## รวมภาพ UI แบบ SVG ใน Game-Asset/UX-UI/ เป็นภาพเดียว เพื่อเปิดดูภาพทั้งชุดได้ในภาพเดียว
 ## และตรวจกับตาราง "ภาพ UI" ใน docs/GDD.md หัวข้อ 13.2 (ไฟล์ขาด ขนาดไม่ตรง แท็กที่ห้ามใช้)
 ## ใช้ --headless ได้ (ไม่ต้องเปิดหน้าต่าง)
 ##
@@ -8,7 +8,7 @@ extends SceneTree
 ##
 ## ตัวอย่าง:
 ##   godot --headless --path . -s res://tools/preview_art.gd
-##   godot --headless --path . -s res://tools/preview_art.gd -- assets/ui/parts screenshots/art_parts.png
+##   godot --headless --path . -s res://tools/preview_art.gd -- Game-Asset/UX-UI/parts screenshots/art_parts.png
 ##
 ## ภาพในผลลัพธ์เรียงตามลำดับที่พิมพ์ออกมา (ซ้ายไปขวา บนลงล่าง) พื้นตารางหมากรุกคือส่วนโปร่งใส
 
@@ -20,7 +20,7 @@ const FORBIDDEN := ["<text", "<image", "<filter", "filter=", "<mask", "mask=", "
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var folder: String = args[0] if args.size() > 0 else "assets/ui"
+	var folder: String = args[0] if args.size() > 0 else "Game-Asset/UX-UI"
 	var out_path: String = args[1] if args.size() > 1 else "screenshots/art_preview.png"
 	var problems := 0
 
@@ -109,12 +109,12 @@ func _collect(dir_path: String, out: Array[String]) -> void:
 		_collect(dir_path.path_join(d), out)
 
 
-## อ่านแถว "| assets/... | กว้าง x สูง |" จากตารางใน docs/GDD.md
+## อ่านแถว "| Game-Asset/... | กว้าง x สูง |" จากตารางใน docs/GDD.md
 func _read_gdd_list() -> Dictionary:
 	var result := {}
 	var text := FileAccess.get_file_as_string("res://docs/GDD.md")
 	for line in text.split("\n"):
-		if not line.begins_with("| assets/"):
+		if not line.begins_with("| Game-Asset/"):
 			continue
 		var cols := line.split("|")
 		if cols.size() < 3:

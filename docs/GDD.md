@@ -3,9 +3,9 @@
 > ไฟล์นี้จะถูกคัดลอกไปไว้ที่ `docs/GDD.md` ในโปรเจกต์ตั้งต้นของผู้เรียน
 > Claude ใช้ไฟล์นี้เป็นข้อมูลหลัก **ตัวเลขทุกตัวในนี้คือคำตอบ AI ไม่ต้องเดา**
 > ถ้าผู้เรียนอยากเปลี่ยนเกม ให้แก้ไฟล์นี้ก่อน แล้วค่อยสั่ง AI
-> **โมเดล 3 มิติทุกชิ้น (.glb) ผู้สอนเตรียมมาให้แล้วใน `assets/models/`** ไม่ต้องสร้างเอง
-> **ภาพ UI ทุกภาพ (.svg) ผู้สอนเตรียมมาให้แล้วใน `assets/ui/`** ไม่ต้องวาดเอง (หัวข้อ 13.2)
-> **เสียงเอฟเฟกต์ เสียงบรรยากาศ และเพลงพื้นหลัง (.ogg) ผู้สอนเตรียมมาให้แล้วใน `assets/audio/`** ไม่ต้องสร้างเอง (หัวข้อ 17)
+> **โมเดล 3 มิติทุกชิ้น (.glb) ผู้สอนเตรียมมาให้แล้วใน `Game-Asset/Model/`** ไม่ต้องสร้างเอง
+> **ภาพ UI ทุกภาพ (.svg) ผู้สอนเตรียมมาให้แล้วใน `Game-Asset/UX-UI/`** ไม่ต้องวาดเอง (หัวข้อ 13.2)
+> **เสียงเอฟเฟกต์ เสียงบรรยากาศ และเพลงพื้นหลัง (.ogg) ผู้สอนเตรียมมาให้แล้วใน `Game-Asset/Sound/`** ไม่ต้องสร้างเอง (หัวข้อ 17)
 
 ---
 
@@ -244,7 +244,7 @@
 ## 13. รายการโมเดลและภาพ (ผู้สอนเตรียมไว้ครบแล้ว)
 
 > **โมเดล 3 มิติ (13.1)** ผู้สอนสร้างไว้ก่อนวันสอนและใส่มาในโปรเจกต์ตั้งต้นแล้ว **ห้ามแก้ไฟล์ .glb** (ถ้าโมเดลผิด ให้ปรับขนาด หมุน หรือเลื่อนที่ node ในฉากแทน)
-> **ภาพ UI (13.2)** ผู้สอนสร้างเป็นไฟล์ **SVG** ใส่มาในโปรเจกต์ตั้งต้นแล้วเช่นกัน **ห้ามแก้ไฟล์ใน `assets/ui/`**
+> **ภาพ UI (13.2)** ผู้สอนสร้างเป็นไฟล์ **SVG** ใส่มาในโปรเจกต์ตั้งต้นแล้วเช่นกัน **ห้ามแก้ไฟล์ใน `Game-Asset/UX-UI/`**
 > โหลดโมเดลและภาพจาก path ด้านล่างเท่านั้น **ใช้ของจริงตั้งแต่ขั้นแรกที่ต้องใช้ ห้ามใช้กล่องสีหรือสี่เหลี่ยมสีแทน**
 
 ### 13.1 โมเดล 3 มิติ (.glb จากผู้สอน)
@@ -253,28 +253,28 @@
 
 | path | ขนาดโดยประมาณ (ม.) | คำอธิบาย |
 |---|---|---|
-| assets/models/room/shop_room.glb | 12 × 3.2 × 8 | ห้องร้าน: พื้น ผนัง 4 ด้าน ช่องประตูผนังหน้าฝั่งขวา หน้าต่างผนังหน้า ไม่มีเพดาน |
-| assets/models/furniture/counter.glb | 1.6 × 1.0 × 0.7 | เคาน์เตอร์มีจอคอมพิวเตอร์ (จุดสั่งชิ้นส่วน) |
-| assets/models/furniture/desk.glb | 1.8 × 0.9 × 0.8 | โต๊ะประกอบคอม มีแผ่นยาง ไขควง |
-| assets/models/furniture/shelf.glb | 1.2 × 1.8 × 0.5 | ชั้นวางสินค้า 1 ช่อง (ใช้ซ้ำ 4 ตัว) |
-| assets/models/furniture/sign.glb | 2.0 × 0.6 × 0.1 | ป้ายร้านเปล่า ไม่มีตัวหนังสือ |
-| assets/models/furniture/generator.glb | 1.0 × 1.2 × 0.7 | เครื่องปั่นไฟ มีแผงหน้าปัด ไฟสถานะ และปุ่มใหญ่ด้านหน้า |
-| assets/models/pc/pc_office.glb | 0.2 × 0.45 × 0.45 | เครื่องทำงาน เคสเรียบสีเทาอ่อน |
-| assets/models/pc/pc_gaming.glb | 0.22 × 0.48 × 0.48 | เครื่องเล่นเกม เคสดำ ฝาข้างใส มีไฟสี |
-| assets/models/characters/player.glb | สูง 1.75 | ช่างคอม เสื้อช็อป |
-| assets/models/characters/npc_student.glb | สูง 1.65 | ลูกค้านักเรียน |
-| assets/models/characters/npc_office.glb | สูง 1.72 | ลูกค้าพนักงานออฟฟิศ |
-| assets/models/characters/npc_gamer.glb | สูง 1.70 | ลูกค้าเกมเมอร์ |
-| assets/models/parts/case_open.glb | 0.2 × 0.45 × 0.45 | เคสเปล่าเปิดฝาข้าง (ชิ้นส่วนบนโต๊ะประกอบ) |
-| assets/models/parts/mainboard.glb | 0.305 × 0.04 × 0.244 | เมนบอร์ดวางนอน |
-| assets/models/parts/cpu.glb | 0.04 × 0.006 × 0.04 | CPU |
-| assets/models/parts/ram.glb | 0.133 × 0.008 × 0.03 | RAM วางนอน |
-| assets/models/parts/gpu.glb | 0.27 × 0.045 × 0.12 | การ์ดจอวางนอน พัดลม 2 ตัว |
-| assets/models/parts/storage.glb | 0.1 × 0.007 × 0.07 | SSD ขนาด 2.5 นิ้ว |
-| assets/models/parts/psu.glb | 0.15 × 0.086 × 0.14 | พาวเวอร์ซัพพลาย |
-| assets/models/peripherals/monitor.glb | 0.54 × 0.42 × 0.18 | จอ 24 นิ้วพร้อมขาตั้ง (จอดับ) |
-| assets/models/peripherals/keyboard.glb | 0.44 × 0.03 × 0.14 | แป้นพิมพ์ |
-| assets/models/peripherals/mouse.glb | 0.06 × 0.04 × 0.11 | เมาส์ |
+| Game-Asset/Model/room/shop_room.glb | 12 × 3.2 × 8 | ห้องร้าน: พื้น ผนัง 4 ด้าน ช่องประตูผนังหน้าฝั่งขวา หน้าต่างผนังหน้า ไม่มีเพดาน |
+| Game-Asset/Model/furniture/counter.glb | 1.6 × 1.0 × 0.7 | เคาน์เตอร์มีจอคอมพิวเตอร์ (จุดสั่งชิ้นส่วน) |
+| Game-Asset/Model/furniture/desk.glb | 1.8 × 0.9 × 0.8 | โต๊ะประกอบคอม มีแผ่นยาง ไขควง |
+| Game-Asset/Model/furniture/shelf.glb | 1.2 × 1.8 × 0.5 | ชั้นวางสินค้า 1 ช่อง (ใช้ซ้ำ 4 ตัว) |
+| Game-Asset/Model/furniture/sign.glb | 2.0 × 0.6 × 0.1 | ป้ายร้านเปล่า ไม่มีตัวหนังสือ |
+| Game-Asset/Model/furniture/generator.glb | 1.0 × 1.2 × 0.7 | เครื่องปั่นไฟ มีแผงหน้าปัด ไฟสถานะ และปุ่มใหญ่ด้านหน้า |
+| Game-Asset/Model/pc/pc_office.glb | 0.2 × 0.45 × 0.45 | เครื่องทำงาน เคสเรียบสีเทาอ่อน |
+| Game-Asset/Model/pc/pc_gaming.glb | 0.22 × 0.48 × 0.48 | เครื่องเล่นเกม เคสดำ ฝาข้างใส มีไฟสี |
+| Game-Asset/Model/characters/player.glb | สูง 1.75 | ช่างคอม เสื้อช็อป |
+| Game-Asset/Model/characters/npc_student.glb | สูง 1.65 | ลูกค้านักเรียน |
+| Game-Asset/Model/characters/npc_office.glb | สูง 1.72 | ลูกค้าพนักงานออฟฟิศ |
+| Game-Asset/Model/characters/npc_gamer.glb | สูง 1.70 | ลูกค้าเกมเมอร์ |
+| Game-Asset/Model/parts/case_open.glb | 0.2 × 0.45 × 0.45 | เคสเปล่าเปิดฝาข้าง (ชิ้นส่วนบนโต๊ะประกอบ) |
+| Game-Asset/Model/parts/mainboard.glb | 0.305 × 0.04 × 0.244 | เมนบอร์ดวางนอน |
+| Game-Asset/Model/parts/cpu.glb | 0.04 × 0.006 × 0.04 | CPU |
+| Game-Asset/Model/parts/ram.glb | 0.133 × 0.008 × 0.03 | RAM วางนอน |
+| Game-Asset/Model/parts/gpu.glb | 0.27 × 0.045 × 0.12 | การ์ดจอวางนอน พัดลม 2 ตัว |
+| Game-Asset/Model/parts/storage.glb | 0.1 × 0.007 × 0.07 | SSD ขนาด 2.5 นิ้ว |
+| Game-Asset/Model/parts/psu.glb | 0.15 × 0.086 × 0.14 | พาวเวอร์ซัพพลาย |
+| Game-Asset/Model/peripherals/monitor.glb | 0.54 × 0.42 × 0.18 | จอ 24 นิ้วพร้อมขาตั้ง (จอดับ) |
+| Game-Asset/Model/peripherals/keyboard.glb | 0.44 × 0.03 × 0.14 | แป้นพิมพ์ |
+| Game-Asset/Model/peripherals/mouse.glb | 0.06 × 0.04 × 0.11 | เมาส์ |
 
 **ข้อตกลงของโมเดล**
 - จุดกำเนิด (origin) อยู่**กึ่งกลางฐาน** (เท้าหรือขาโต๊ะแตะ y = 0)
@@ -320,26 +320,26 @@
 
 | path | ขนาด (px) | พื้นหลัง | คำอธิบาย |
 |---|---|---|---|
-| assets/ui/parts/case.svg | 128 x 128 | โปร่งใส | ไอคอนเคส |
-| assets/ui/parts/mainboard.svg | 128 x 128 | โปร่งใส | ไอคอนเมนบอร์ด |
-| assets/ui/parts/cpu.svg | 128 x 128 | โปร่งใส | ไอคอน CPU |
-| assets/ui/parts/ram.svg | 128 x 128 | โปร่งใส | ไอคอน RAM |
-| assets/ui/parts/gpu.svg | 128 x 128 | โปร่งใส | ไอคอนการ์ดจอ |
-| assets/ui/parts/storage.svg | 128 x 128 | โปร่งใส | ไอคอน SSD |
-| assets/ui/parts/psu.svg | 128 x 128 | โปร่งใส | ไอคอน PSU |
-| assets/ui/phone.svg | 360 x 720 | โปร่งใส | กรอบโทรศัพท์ จอว่างตรงกลาง |
-| assets/ui/coin.svg | 64 x 64 | โปร่งใส | ไอคอนเงิน |
-| assets/ui/key_e.svg | 64 x 64 | โปร่งใส | ปุ่มคีย์บอร์ดเปล่า (ไม่มีตัวอักษร ระบบเขียน "E" ทับเอง) |
-| assets/ui/panel.svg | 256 x 256 | โปร่งใส | กรอบหน้าต่าง มุมมน ใช้ยืดเป็นพื้นหลังหน้าต่างทุกบาน |
+| Game-Asset/UX-UI/parts/case.svg | 128 x 128 | โปร่งใส | ไอคอนเคส |
+| Game-Asset/UX-UI/parts/mainboard.svg | 128 x 128 | โปร่งใส | ไอคอนเมนบอร์ด |
+| Game-Asset/UX-UI/parts/cpu.svg | 128 x 128 | โปร่งใส | ไอคอน CPU |
+| Game-Asset/UX-UI/parts/ram.svg | 128 x 128 | โปร่งใส | ไอคอน RAM |
+| Game-Asset/UX-UI/parts/gpu.svg | 128 x 128 | โปร่งใส | ไอคอนการ์ดจอ |
+| Game-Asset/UX-UI/parts/storage.svg | 128 x 128 | โปร่งใส | ไอคอน SSD |
+| Game-Asset/UX-UI/parts/psu.svg | 128 x 128 | โปร่งใส | ไอคอน PSU |
+| Game-Asset/UX-UI/phone.svg | 360 x 720 | โปร่งใส | กรอบโทรศัพท์ จอว่างตรงกลาง |
+| Game-Asset/UX-UI/coin.svg | 64 x 64 | โปร่งใส | ไอคอนเงิน |
+| Game-Asset/UX-UI/key_e.svg | 64 x 64 | โปร่งใส | ปุ่มคีย์บอร์ดเปล่า (ไม่มีตัวอักษร ระบบเขียน "E" ทับเอง) |
+| Game-Asset/UX-UI/panel.svg | 256 x 256 | โปร่งใส | กรอบหน้าต่าง มุมมน ใช้ยืดเป็นพื้นหลังหน้าต่างทุกบาน |
 
 **กติกาภาพ SVG**
 - พื้นหลัง "โปร่งใส" = ไม่มีสี่เหลี่ยมพื้นหลัง วาดเฉพาะตัววัตถุ
-- สไตล์และชุดสีตาม `assets/STYLE.md` **ใช้ชุดสีเดียวกับโมเดล 3 มิติ** (ใช้เมื่อต้องวาดภาพเพิ่มเอง)
+- สไตล์และชุดสีตาม `Game-Asset/STYLE.md` **ใช้ชุดสีเดียวกับโมเดล 3 มิติ** (ใช้เมื่อต้องวาดภาพเพิ่มเอง)
 - ใช้ได้แค่รูปทรงพื้นฐาน (`rect`, `circle`, `ellipse`, `polygon`, `path`) สีทึบ และไล่สี (`linearGradient`, `radialGradient`)
 - **ห้ามมี** `<text>`, `<image>`, `filter`, `mask`, สคริปต์ หรือลิงก์ไปไฟล์อื่น (Godot แสดงไม่ได้หรือแสดงไม่ตรง)
 - ห้ามมีตัวหนังสือ โลโก้ หรือชื่อแบรนด์จริงในภาพ
 
-ฟอนต์ภาษาไทย: `assets/fonts/` (มีมาในโปรเจกต์ตั้งต้นแล้ว) ใช้กับ Label3D ด้วย
+ฟอนต์ภาษาไทย: `Game-Asset/Font/` (มีมาในโปรเจกต์ตั้งต้นแล้ว) ใช้กับ Label3D ด้วย
 
 ## 14. ส่วนที่ตัดได้ถ้าเวลาไม่พอ (ไล่จากบนลงล่าง)
 
@@ -503,33 +503,33 @@ Claude นำตารางนี้ไปสร้าง `data/questions.json`
 
 ## 17. เสียงเอฟเฟกต์และเพลงพื้นหลัง
 
-ไฟล์เสียงทุกไฟล์**ผู้สอนเตรียมไว้แล้ว**ใน `assets/audio/` ใช้ได้ฟรีทุกไฟล์ (ที่มาอยู่ใน `assets/audio/CREDITS.md`) **ห้ามแก้หรือลบไฟล์เสียง** Claude มีหน้าที่แค่เล่นเสียงให้ถูกจังหวะ ถ้าไฟล์ไหนหายไป เกมต้องเล่นต่อได้โดยไม่มีเสียงนั้น (ห้ามค้างหรือ error)
+ไฟล์เสียงทุกไฟล์**ผู้สอนเตรียมไว้แล้ว**ใน `Game-Asset/Sound/` ใช้ได้ฟรีทุกไฟล์ (ที่มาอยู่ใน `Game-Asset/Sound/CREDITS.md`) **ห้ามแก้หรือลบไฟล์เสียง** Claude มีหน้าที่แค่เล่นเสียงให้ถูกจังหวะ ถ้าไฟล์ไหนหายไป เกมต้องเล่นต่อได้โดยไม่มีเสียงนั้น (ห้ามค้างหรือ error)
 
 ### 17.1 รายการเสียง (25 ไฟล์)
 
 | ไฟล์ | เล่นเมื่อ |
 |---|---|
-| `assets/audio/music/bgm_shop.ogg` | เพลงพื้นหลังแนว lofi วนตลอดตั้งแต่เมนูหลักจนจบเกม (ยาว 2 นาที 8 วินาที ต่อหัวท้ายได้พอดี) |
-| `assets/audio/ambience/wind.ogg` | เสียงบรรยากาศ ลมเบา ๆ และนกไกล ๆ วนตลอดตอนอยู่ในร้าน (ยาว 24 วินาที ต่อหัวท้ายได้พอดี) |
-| `assets/audio/sfx/footstep_0.ogg` ถึง `footstep_4.ogg` | เสียงเดินของผู้เล่น สุ่มทีละไฟล์ทุก 0.35 วินาทีระหว่างเดิน หยุดทันทีเมื่อหยุดเดิน |
-| `assets/audio/sfx/ui_click.ogg` | กดปุ่มใดก็ได้ในหน้าต่าง 2 มิติ |
-| `assets/audio/sfx/ui_open.ogg` | เปิดหน้าต่าง (สั่งชิ้นส่วน โต๊ะประกอบ วางเครื่อง ข้อเสนอ คำถาม) และเปิดมือถือ |
-| `assets/audio/sfx/ui_close.ogg` | ปิดหน้าต่างและปิดมือถือ |
-| `assets/audio/sfx/buy.ogg` | ซื้อชิ้นส่วนสำเร็จ |
-| `assets/audio/sfx/part_insert.ogg` | ใส่ชิ้นส่วนลงช่องบนโต๊ะประกอบ |
-| `assets/audio/sfx/build_ok.ogg` | ประกอบเครื่องผ่าน (เสียงเปิดเครื่องคอม) |
-| `assets/audio/sfx/build_fail.ogg` | ประกอบเครื่องไม่ผ่าน |
-| `assets/audio/sfx/place.ogg` | วางเครื่องบนชั้น |
-| `assets/audio/sfx/door_open.ogg` | ลูกค้าเดินเข้าร้าน (ตอนเริ่มเดินจาก `CustomerSpawn`) |
-| `assets/audio/sfx/door_close.ogg` | ลูกค้าเดินออกจากร้าน (ตอนถึง `CustomerSpawn` แล้วหายไป) |
-| `assets/audio/sfx/sell.ogg` | ขายเครื่องได้ (พร้อมตัวเลข "+เงิน") |
-| `assets/audio/sfx/quiz_correct.ogg` | ตอบคำถามถูก |
-| `assets/audio/sfx/quiz_wrong.ogg` | ตอบคำถามผิด |
-| `assets/audio/sfx/power_warning.ogg` | พลังงานลดถึง 20 (พร้อมข้อความเตือน ครั้งเดียว) |
-| `assets/audio/sfx/blackout.ogg` | ไฟดับ (พลังงานเป็น 0) |
-| `assets/audio/sfx/power_on.ogg` | ไฟกลับมา (พลังงานจาก 0 เป็นมากกว่า 0) |
-| `assets/audio/sfx/day_end.ogg` | เปิดหน้าสรุปวัน |
-| `assets/audio/sfx/win.ogg` | จบเกมแบบทำเป้าสำเร็จ |
+| `Game-Asset/Sound/music/bgm_shop.ogg` | เพลงพื้นหลังแนว lofi วนตลอดตั้งแต่เมนูหลักจนจบเกม (ยาว 2 นาที 8 วินาที ต่อหัวท้ายได้พอดี) |
+| `Game-Asset/Sound/ambience/wind.ogg` | เสียงบรรยากาศ ลมเบา ๆ และนกไกล ๆ วนตลอดตอนอยู่ในร้าน (ยาว 24 วินาที ต่อหัวท้ายได้พอดี) |
+| `Game-Asset/Sound/sfx/footstep_0.ogg` ถึง `footstep_4.ogg` | เสียงเดินของผู้เล่น สุ่มทีละไฟล์ทุก 0.35 วินาทีระหว่างเดิน หยุดทันทีเมื่อหยุดเดิน |
+| `Game-Asset/Sound/sfx/ui_click.ogg` | กดปุ่มใดก็ได้ในหน้าต่าง 2 มิติ |
+| `Game-Asset/Sound/sfx/ui_open.ogg` | เปิดหน้าต่าง (สั่งชิ้นส่วน โต๊ะประกอบ วางเครื่อง ข้อเสนอ คำถาม) และเปิดมือถือ |
+| `Game-Asset/Sound/sfx/ui_close.ogg` | ปิดหน้าต่างและปิดมือถือ |
+| `Game-Asset/Sound/sfx/buy.ogg` | ซื้อชิ้นส่วนสำเร็จ |
+| `Game-Asset/Sound/sfx/part_insert.ogg` | ใส่ชิ้นส่วนลงช่องบนโต๊ะประกอบ |
+| `Game-Asset/Sound/sfx/build_ok.ogg` | ประกอบเครื่องผ่าน (เสียงเปิดเครื่องคอม) |
+| `Game-Asset/Sound/sfx/build_fail.ogg` | ประกอบเครื่องไม่ผ่าน |
+| `Game-Asset/Sound/sfx/place.ogg` | วางเครื่องบนชั้น |
+| `Game-Asset/Sound/sfx/door_open.ogg` | ลูกค้าเดินเข้าร้าน (ตอนเริ่มเดินจาก `CustomerSpawn`) |
+| `Game-Asset/Sound/sfx/door_close.ogg` | ลูกค้าเดินออกจากร้าน (ตอนถึง `CustomerSpawn` แล้วหายไป) |
+| `Game-Asset/Sound/sfx/sell.ogg` | ขายเครื่องได้ (พร้อมตัวเลข "+เงิน") |
+| `Game-Asset/Sound/sfx/quiz_correct.ogg` | ตอบคำถามถูก |
+| `Game-Asset/Sound/sfx/quiz_wrong.ogg` | ตอบคำถามผิด |
+| `Game-Asset/Sound/sfx/power_warning.ogg` | พลังงานลดถึง 20 (พร้อมข้อความเตือน ครั้งเดียว) |
+| `Game-Asset/Sound/sfx/blackout.ogg` | ไฟดับ (พลังงานเป็น 0) |
+| `Game-Asset/Sound/sfx/power_on.ogg` | ไฟกลับมา (พลังงานจาก 0 เป็นมากกว่า 0) |
+| `Game-Asset/Sound/sfx/day_end.ogg` | เปิดหน้าสรุปวัน |
+| `Game-Asset/Sound/sfx/win.ogg` | จบเกมแบบทำเป้าสำเร็จ |
 
 ### 17.2 วิธีเล่นเสียง
 
