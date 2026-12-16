@@ -1,0 +1,67 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Sarabun-Bold.ttf" id="1_font"]
+
+[sub_resource type="Environment" id="Env_1"]
+background_mode = 1
+background_color = Color(0.81, 0.89, 0.95, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.35
+
+[sub_resource type="PlaneMesh" id="Mesh_floor"]
+size = Vector2(6, 6)
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.937, 0.902, 0.847, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_box"]
+size = Vector3(0.6, 0.6, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="Mat_box"]
+albedo_color = Color(0.122, 0.435, 0.698, 1)
+
+[sub_resource type="LabelSettings" id="LS_1"]
+font_size = 36
+font_color = Color(0.29, 0.31, 0.34, 1)
+
+[node name="Hello" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 4, 0)
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_floor")
+surface_material_override/0 = SubResource("Mat_floor")
+
+[node name="Box" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 0, 0.3, 0)
+mesh = SubResource("Mesh_box")
+surface_material_override/0 = SubResource("Mat_box")
+
+[node name="Label3D" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+billboard = 1
+text = "ทดสอบตัวหนังสือ 3 มิติ"
+font = ExtResource("1_font")
+font_size = 48
+outline_size = 8
+modulate = Color(0.95, 0.55, 0.16, 1)
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.94, 0.342, 0, -0.342, 0.94, 0, 1.6, 2.6)
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Title" type="Label" parent="UI"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 40.0
+offset_bottom = 100.0
+grow_horizontal = 2
+text = "สวัสดี ร้านคอมมือใหม่ พร้อมเริ่มงานแล้ว"
+label_settings = SubResource("LS_1")
+horizontal_alignment = 1

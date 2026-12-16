@@ -1,0 +1,28 @@
+; Engine configuration file.
+; ตั้งค่าโดยผู้สอน: Compatibility, 1280x720, ฟอนต์ไทย Sarabun
+
+config_version=5
+
+[application]
+
+config/name="ร้านคอมมือใหม่"
+config/description="เกมจำลองร้านประกอบคอมพิวเตอร์ 3 มิติ เวิร์กชอปสร้างเกมด้วย AI"
+run/main_scene="res://scenes/hello.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+
+theme/custom_font="res://assets/fonts/Sarabun-Regular.ttf"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

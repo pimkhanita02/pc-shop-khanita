@@ -1,0 +1,9 @@
+# Godot
+.godot/
+*.tmp
+
+# ไฟล์ export และภาพที่ AI ถ่าย ไม่ต้องเก็บใน Git
+build/
+screenshots/
+
+# web/ เก็บใน Git ได้ เพราะ Vercel เผยแพร่เกมจากโฟลเดอร์นี้
