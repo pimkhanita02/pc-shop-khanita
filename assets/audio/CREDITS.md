@@ -20,6 +20,7 @@
 | `sfx/footstep_3.ogg` | Kenney (www.kenney.nl) ไฟล์ `footstep_concrete_003.ogg` | CC0 1.0 |
 | `sfx/footstep_4.ogg` | Kenney (www.kenney.nl) ไฟล์ `footstep_concrete_004.ogg` | CC0 1.0 |
 | `ambience/wind.ogg` | สร้างด้วยโค้ดในโปรเจกต์ NetSim3D ของผู้สอน (`amb_outdoor.wav`) | ของผู้สอน |
+| `music/bgm_shop.ogg` | "Lofi Hip Hop Loop" โดย omfgdude (OMF-Games) https://opengameart.org/content/lofi-hip-hop-loop (ไฟล์ LofiLoop.ogg จาก NetSim3D) | CC0 |
 | `sfx/sell.ogg` | สร้างด้วยโค้ดของผู้สอน (`generate_audio.py`) | ของผู้สอน |
 | `sfx/quiz_correct.ogg` | สร้างด้วยโค้ดของผู้สอน (`generate_audio.py`) | ของผู้สอน |
 | `sfx/quiz_wrong.ogg` | สร้างด้วยโค้ดของผู้สอน (`generate_audio.py`) | ของผู้สอน |
@@ -28,4 +29,3 @@
 | `sfx/power_on.ogg` | สร้างด้วยโค้ดของผู้สอน (`generate_audio.py`) | ของผู้สอน |
 | `sfx/day_end.ogg` | สร้างด้วยโค้ดของผู้สอน (`generate_audio.py`) | ของผู้สอน |
 | `sfx/win.ogg` | สร้างด้วยโค้ดของผู้สอน (`generate_audio.py`) | ของผู้สอน |
-| `music/bgm_shop.ogg` | สร้างด้วยโค้ดของผู้สอน (`generate_audio.py`) | ของผู้สอน |
