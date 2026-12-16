@@ -21,7 +21,7 @@
 
    ```powershell
    cd D:\Games
-   git clone https://github.com/s6802041510091-stack/GameAI.git pc-shop
+   git clone https://github.com/s6802041510091-stack/GameAI-Workshop.git pc-shop
    ```
 
 2. สร้าง repo ว่างของตัวเองบน GitHub ชื่อ `pc-shop` แบบ **Private** (ห้ามติ๊ก Add a README file)

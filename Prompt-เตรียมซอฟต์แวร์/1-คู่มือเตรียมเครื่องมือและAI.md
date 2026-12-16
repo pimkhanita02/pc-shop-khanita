@@ -485,7 +485,7 @@ cd D:\Games
 - clone repo ของครู (ผู้สอนจะแจ้งลิงก์จริงในห้อง) โดยตั้งชื่อโฟลเดอร์ปลายทางเป็น `pc-shop`
 
 ```powershell
-git clone https://github.com/s6802041510091-stack/GameAI.git pc-shop
+git clone https://github.com/s6802041510091-stack/GameAI-Workshop.git pc-shop
 ```
 
 - รอจนขึ้น **done** (โมเดล 3 มิติทำให้ใช้เวลาครู่หนึ่ง)
@@ -569,7 +569,7 @@ push ครั้งแรกของเครื่อง จะมีหน�
 
 ```text
 ช่วยเตรียมโปรเจกต์เกมให้หน่อย:
-1) clone https://github.com/s6802041510091-stack/GameAI.git ลงในโฟลเดอร์นี้ ตั้งชื่อโฟลเดอร์ว่า pc-shop
+1) clone https://github.com/s6802041510091-stack/GameAI-Workshop.git ลงในโฟลเดอร์นี้ ตั้งชื่อโฟลเดอร์ว่า pc-shop
 2) เปลี่ยนปลายทาง (origin) เป็น https://github.com/ชื่อผู้ใช้/pc-shop.git
 3) push ขึ้นไปด้วย git push -u origin main
 ถ้ามีหน้าต่างลงชื่อเข้าใช้ GitHub ขึ้นมา ให้บอกฉัน ฉันจะลงชื่อเข้าใช้เอง
