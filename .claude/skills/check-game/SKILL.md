@@ -38,7 +38,7 @@ description: ตรวจเกมร้านคอมมือใหม่ (3 
    ```
    godot --headless --path . -s res://tools/preview_art.gd
    ```
-   นับบรรทัด `MISSING` `SIZE` `FORBIDDEN` `BROKEN` (แชตระบบห้ามแก้ภาพเอง ให้แจ้งผู้ใช้เพื่อส่งต่อแชตกราฟิก)
+   นับบรรทัด `MISSING` `SIZE` `FORBIDDEN` `BROKEN` (ภาพเป็นของผู้สอน ห้ามแก้เอง ถ้ามีปัญหาให้แจ้งผู้ใช้)
 
 6. **ส่งคะแนน** (ข้ามได้ถ้ายังไม่มี `scripts/online_config.gd`)
    - `SUPABASE_URL` และ `SUPABASE_KEY` ว่างหรือมีค่า (ว่าง = โหมดออฟไลน์ ไม่ใช่ข้อผิดพลาด)
