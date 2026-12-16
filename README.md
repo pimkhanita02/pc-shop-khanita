@@ -33,6 +33,7 @@
 | `.claude/skills/check-game/` | skill ตรวจเกม สั่งว่า "ใช้ skill check-game" |
 | `tools/` | เครื่องมือถ่ายภาพหน้าจอ ตรวจภาพ SVG และตรวจโมเดล 3 มิติ |
 | `assets/models/` | โมเดล 3 มิติ .glb จากผู้สอน **ห้ามแก้** |
+| `assets/audio/` | เสียงเอฟเฟกต์และเพลงพื้นหลัง .ogg จากผู้สอน **ห้ามแก้** |
 | `assets/fonts/` | ฟอนต์ไทย Sarabun ตั้งเป็นฟอนต์ของทั้งเกมแล้ว |
 | `scenes/hello.tscn` | ฉากทดสอบ ใช้ดูว่าฟอนต์ไทยและการถ่ายภาพหน้าจอทำงาน |
 | `export_presets.cfg` | ตั้งค่า export ไว้แล้ว 2 แบบ: **Web** (ไปที่ `web/`) และ **Windows Desktop** (ไปที่ `build/windows/`) |
