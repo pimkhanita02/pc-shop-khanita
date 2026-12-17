@@ -365,7 +365,7 @@
 
 ### 15.1 การตั้งค่าการเชื่อมต่อ
 
-- เก็บไว้ในไฟล์เดียว `scripts/online_config.gd` มี 2 ค่า: `SUPABASE_URL` และ `SUPABASE_KEY` (ครูได้มาจากคู่มือตั้งค่า Supabase)
+- เก็บไว้ในไฟล์เดียว `scripts/online_config.gd` มี 2 ค่า: `SUPABASE_URL` และ `SUPABASE_KEY` (ผู้เรียนคัดลอกมาตาม `Prompt-เตรียมซอฟต์แวร์/4-สมัคร-Supabase.md`)
 - `SUPABASE_KEY` ต้องเป็น **publishable key** (ขึ้นต้น `sb_publishable_`) หรือ anon key เท่านั้น คีย์ชนิดนี้ออกแบบมาให้อยู่ในตัวเกมได้ เพราะตาราง scores อนุญาตแค่ "เพิ่มแถว"
 - **ห้ามใส่ secret key หรือ service_role key ในเกมเด็ดขาด** (คีย์นี้อ่าน แก้ และลบข้อมูลได้ทั้งหมด)
 - ถ้าค่าใดค่าหนึ่งว่าง → เกมเล่นได้ตามปกติ แต่ไม่ส่งคะแนน และ HUD มุมขวาบนแสดง "โหมดออฟไลน์" (ใช้ตอนพัฒนาก่อนครูตั้งค่าเสร็จ)
@@ -423,8 +423,70 @@
 ### 15.5 สิ่งที่ครูได้
 
 - ดูคะแนนทุกแถวใน Supabase → Table Editor → ตาราง `scores` แล้วกด **Export to CSV**
-- ดูสรุป "แถวล่าสุดของแต่ละรอบเล่น" จากมุมมอง `score_summary` (สร้างไว้ในคู่มือตั้งค่า Supabase)
-- รายละเอียดการตั้งค่าฝั่งครูอยู่ในเอกสาร "ตั้งค่า Supabase เก็บคะแนน" (ไม่ใช่งานของ Claude)
+- ดูสรุป "แถวล่าสุดของแต่ละรอบเล่น" จากมุมมอง `score_summary` (สร้างพร้อมตารางในหัวข้อ 15.6)
+- วิธีดูคะแนนและดาวน์โหลด CSV อยู่ใน `Prompt-เตรียมซอฟต์แวร์/4-สมัคร-Supabase.md`
+
+### 15.6 ตารางในฐานข้อมูล (SQL)
+
+- Claude **สร้างตารางเองไม่ได้** เพราะ publishable key มีสิทธิ์แค่เพิ่มแถว และห้ามขอคีย์อื่นจากผู้ใช้
+- Claude คัดลอก SQL ด้านล่าง**ทุกบรรทัดโดยไม่แก้** ไปเป็นไฟล์ `tools/supabase_scores.sql` แล้วคัดลอกเนื้อหาไฟล์ลงคลิปบอร์ด
+- ผู้ใช้เปิด supabase.com → โปรเจกต์ของตัวเอง → **SQL Editor** → **New query** → วาง (Ctrl+V) → **Run** ต้องขึ้น **Success. No rows returned**
+- ถ้าแก้คอลัมน์ในหัวข้อ 15.3 ต้องแก้ SQL นี้ให้ตรงกันด้วย
+
+```sql
+-- ตารางคะแนน 1 แถว = 1 วันในเกมของนักเรียน 1 รอบเล่น
+create table public.scores (
+  id            bigint generated always as identity primary key,
+  created_at    timestamptz not null default now(),
+  session_id    uuid    not null,
+  room          text    not null check (char_length(room) between 1 and 20),
+  student_no    int     not null check (student_no between 1 and 99),
+  nickname      text    not null check (char_length(nickname) between 1 and 30),
+  day           int     not null check (day between 1 and 10),
+  money         int     not null check (money between 0 and 2000000),
+  pcs_sold      int     not null check (pcs_sold between 0 and 1000),
+  profit_total  int     not null check (profit_total between -2000000 and 2000000),
+  builds_ok     int     not null check (builds_ok between 0 and 5000),
+  builds_fail   int     not null check (builds_fail between 0 and 5000),
+  fail_r1       int     not null check (fail_r1 between 0 and 5000),
+  fail_r2       int     not null check (fail_r2 between 0 and 5000),
+  fail_r3       int     not null check (fail_r3 between 0 and 5000),
+  fail_r4       int     not null check (fail_r4 between 0 and 5000),
+  quiz_correct  int     not null default 0 check (quiz_correct between 0 and 5000),
+  quiz_wrong    int     not null default 0 check (quiz_wrong between 0 and 5000),
+  finished      boolean not null default false,
+  won           boolean not null default false,
+  play_seconds  int     not null check (play_seconds between 0 and 86400),
+  game_version  text    not null default '1.0' check (char_length(game_version) <= 10)
+);
+
+-- เปิดกฎความปลอดภัยระดับแถว (RLS): ไม่มีกฎ = ห้ามทุกอย่าง
+alter table public.scores enable row level security;
+
+-- กฎข้อเดียว: เกม (ผู้ใช้ที่ไม่ได้ลงชื่อเข้าใช้) เพิ่มแถวได้อย่างเดียว
+create policy "game can insert scores"
+  on public.scores for insert
+  to anon
+  with check (true);
+
+-- สิทธิ์ระดับตาราง: anon เพิ่มได้อย่างเดียว ไม่มีสิทธิ์อ่าน แก้ ลบ
+revoke all on public.scores from anon, authenticated;
+grant insert on public.scores to anon;
+
+-- มุมมองสรุปสำหรับครู: แถวล่าสุดของแต่ละรอบเล่น
+create view public.score_summary
+  with (security_invoker = true) as
+select distinct on (session_id)
+  room, student_no, nickname, day, money, pcs_sold, profit_total,
+  builds_ok, builds_fail, fail_r1, fail_r2, fail_r3, fail_r4,
+  quiz_correct, quiz_wrong,
+  finished, won, round(play_seconds / 60.0, 1) as play_minutes,
+  created_at, session_id
+from public.scores
+order by session_id, day desc, created_at desc;
+
+revoke all on public.score_summary from anon, authenticated;
+```
 
 ## 16. ระบบไฟฟ้าและเครื่องปั่นไฟ
 
