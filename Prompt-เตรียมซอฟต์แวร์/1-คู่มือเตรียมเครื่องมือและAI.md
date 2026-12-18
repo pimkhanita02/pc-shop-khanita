@@ -312,7 +312,7 @@ Claude คือ AI ของบริษัท Anthropic ใช้ได้ห�
 
 ### ขั้นที่ 2 ติดตั้งโปรแกรม
 
-ติดตั้ง 4 อย่างตามลำดับ: **Git, Godot, Export Templates และ Claude Desktop** ทุกโปรแกรมติดตั้งด้วยคำสั่งใน PowerShell ยกเว้น Claude Desktop ที่ดาวน์โหลดจากเว็บ
+ติดตั้ง 4 อย่างตามลำดับ: **Git, Godot, Export Templates และ Claude Desktop** Git ติดตั้งด้วยคำสั่งใน PowerShell ส่วน Godot ดาวน์โหลดไฟล์ zip มาวางบน Desktop และ Claude Desktop ดาวน์โหลดจากเว็บ
 
 #### 2.1 เปิด PowerShell และตรวจ winget
 
@@ -364,35 +364,55 @@ git config --get credential.helper
 > **ถ้าไม่ได้ผล**
 > ถ้าพิมพ์ชื่อหรืออีเมลผิด ให้รันคำสั่ง `git config --global user.name ...` ใหม่อีกครั้ง ค่าใหม่จะแทนที่ค่าเดิม
 
-#### 2.4 ติดตั้ง Godot
+#### 2.4 ติดตั้ง Godot (วางไว้บน Desktop)
 
-ให้ติดตั้ง**เวอร์ชันที่ผู้สอนกำหนด**ให้ตรงกันทั้งห้อง ใช้คำสั่งแบบระบุเวอร์ชัน (ตัวอย่างนี้คือ 4.7.2 ให้แก้เลขตามที่ผู้สอนแจ้ง)
+Godot ไม่ต้องติดตั้งแบบโปรแกรมทั่วไป แค่ดาวน์โหลดไฟล์ zip มาแตกไว้ในโฟลเดอร์ `Godot` บน Desktop ใช้**เวอร์ชันที่ผู้สอนกำหนด**ให้ตรงกันทั้งห้อง (ตัวอย่างนี้คือ 4.7.2 ถ้าผู้สอนแจ้งเลขอื่น ให้แก้เลขในลิงก์และคำสั่งทุกจุด)
+
+**1) ดาวน์โหลด:** เปิดลิงก์นี้ในเบราว์เซอร์ ไฟล์ `Godot_v4.7.2-stable_win64.exe.zip` (ประมาณ 86 MB) จะลงโฟลเดอร์ **Downloads**
+
+> https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip
+
+**2) แตกไฟล์ไปไว้บน Desktop และให้ Claude เรียกใช้ได้:** ใน PowerShell คัดลอกทั้งก้อนไปวางแล้วกด Enter
 
 ```powershell
-winget install GodotEngine.GodotEngine --version 4.7.2
+$ver = "4.7.2"
+$zip = "$env:USERPROFILE\Downloads\Godot_v$ver-stable_win64.exe.zip"
+$dir = Join-Path ([Environment]::GetFolderPath("Desktop")) "Godot"
+Expand-Archive $zip -DestinationPath $dir -Force
+Rename-Item "$dir\Godot_v$ver-stable_win64.exe" "godot.exe"
+Rename-Item "$dir\Godot_v$ver-stable_win64_console.exe" "godot_console.exe"
+$p = [Environment]::GetEnvironmentVariable("Path", "User")
+if ($p -notlike "*$dir*") { [Environment]::SetEnvironmentVariable("Path", "$p;$dir", "User") }
 ```
 
-ถ้าผู้สอนแจ้งว่าใช้รุ่นล่าสุดได้ ใช้คำสั่งนี้แทน
+คำสั่งชุดนี้ทำ 3 อย่าง:
+- แตกไฟล์ไปไว้ในโฟลเดอร์ `Godot` บน Desktop
+- เปลี่ยนชื่อไฟล์เป็น `godot.exe` ให้พิมพ์สั้น ๆ ได้
+- เพิ่มโฟลเดอร์นี้ลงใน PATH (หัวข้อ 1.2) เพื่อให้ Claude เรียกคำสั่ง `godot` ได้
 
-```powershell
-winget install GodotEngine.GodotEngine
-```
-
-ติดตั้งเสร็จแล้ว**ปิดและเปิด PowerShell ใหม่** จากนั้นตรวจผล
+**3) ปิดและเปิด PowerShell ใหม่** จากนั้นตรวจผล
 
 ```powershell
 godot --version
 ```
 
 > **ผลที่ควรเห็น**
-> ขึ้นเลขเวอร์ชัน เช่น `4.7.2.stable.official...` ตรงกับที่ผู้สอนกำหนด
+> บน Desktop มีโฟลเดอร์ `Godot` ข้างในมี `godot.exe` และคำสั่งขึ้นเลขเวอร์ชัน เช่น `4.7.2.stable.official...` ตรงกับที่ผู้สอนกำหนด
+
+> **ถ้าไม่ได้ผล**
+> - ขึ้นว่าหาไฟล์ zip ไม่เจอ: เบราว์เซอร์อาจเก็บไฟล์ไว้ที่อื่น ให้ย้ายไฟล์ zip ไปไว้ในโฟลเดอร์ Downloads แล้ววางคำสั่งใหม่
+> - ขึ้นว่า `godot.exe` มีอยู่แล้ว: เคยวางคำสั่งไปแล้ว ข้ามได้ ให้ปิดและเปิด PowerShell ใหม่แล้วตรวจผล
+> - `godot --version` ขึ้น **not recognized**: ยังไม่ได้ปิดและเปิด PowerShell ใหม่
+
+> **ข้อควรระวัง**
+> **ห้ามย้ายหรือเปลี่ยนชื่อโฟลเดอร์ `Godot` บน Desktop** เพราะ PATH จำตำแหน่งนี้ไว้ ถ้าย้าย Claude จะหา Godot ไม่เจอ
 
 > **เกร็ดความรู้**
 > **ทำไมคำสั่ง `godot --version` ต้องใช้ได้:** Claude ต้องเรียก Godot จากคำสั่งได้ จึงจะรันเทสต์ ถ่ายภาพหน้าจอ และ export เกมให้เราได้ ข้อนี้คือสิ่งที่ทำให้ AI "ตรวจงานตัวเองได้"
 
 #### 2.5 เปิด Godot ครั้งแรกและสร้างโปรเจกต์ทดลอง
 
-- พิมพ์ `godot` ใน PowerShell แล้วกด Enter (หรือค้นหา Godot ในเมนู Start)
+- เปิดโฟลเดอร์ `Godot` บน Desktop แล้วดับเบิลคลิก `godot.exe` (หรือพิมพ์ `godot` ใน PowerShell)
 - จะพบหน้าต่าง **Project Manager** (หน้ารวมโปรเจกต์) ถ้าถามเรื่องภาษาหรือการตั้งค่าเริ่มต้น ใช้ค่าเริ่มต้นได้
 - กดปุ่ม **Create** (สร้างโปรเจกต์ใหม่)
 - ตั้งชื่อ **test-godot** และเลือกโฟลเดอร์เก็บ เช่น `C:\Temp\test-godot`
