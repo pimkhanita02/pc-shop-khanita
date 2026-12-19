@@ -1,0 +1,247 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
+[ext_resource type="Texture2D" path="res://Game-Asset/UX-UI/panel.svg" id="2_panel"]
+[ext_resource type="Texture2D" path="res://Game-Asset/UX-UI/coin.svg" id="3_coin"]
+[ext_resource type="Texture2D" path="res://Game-Asset/UX-UI/key_e.svg" id="4_key"]
+[ext_resource type="FontFile" path="res://Game-Asset/Font/Sarabun-Bold.ttf" id="5_bold"]
+
+[sub_resource type="StyleBoxTexture" id="Style_panel"]
+texture = ExtResource("2_panel")
+texture_margin_left = 36.0
+texture_margin_top = 36.0
+texture_margin_right = 36.0
+texture_margin_bottom = 36.0
+content_margin_left = 22.0
+content_margin_top = 8.0
+content_margin_right = 22.0
+content_margin_bottom = 8.0
+
+[sub_resource type="LabelSettings" id="LS_top"]
+font = ExtResource("5_bold")
+font_size = 24
+font_color = Color(0.239, 0.208, 0.314, 1)
+
+[sub_resource type="LabelSettings" id="LS_money"]
+font = ExtResource("5_bold")
+font_size = 26
+font_color = Color(0.85, 0.47, 0.05, 1)
+
+[sub_resource type="LabelSettings" id="LS_key"]
+font = ExtResource("5_bold")
+font_size = 22
+font_color = Color(0.239, 0.208, 0.314, 1)
+
+[sub_resource type="LabelSettings" id="LS_prompt"]
+font = ExtResource("5_bold")
+font_size = 24
+font_color = Color(0.239, 0.208, 0.314, 1)
+
+[sub_resource type="StyleBoxFlat" id="Style_btn"]
+content_margin_left = 20.0
+content_margin_top = 6.0
+content_margin_right = 20.0
+content_margin_bottom = 6.0
+bg_color = Color(0.435, 0.659, 0.91, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(0.239, 0.208, 0.314, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="Style_btn_hover"]
+content_margin_left = 20.0
+content_margin_top = 6.0
+content_margin_right = 20.0
+content_margin_bottom = 6.0
+bg_color = Color(0.55, 0.74, 0.95, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(0.239, 0.208, 0.314, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="Style_btn_disabled"]
+content_margin_left = 20.0
+content_margin_top = 6.0
+content_margin_right = 20.0
+content_margin_bottom = 6.0
+bg_color = Color(0.78, 0.8, 0.86, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(0.48, 0.46, 0.56, 1)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="Theme" id="Theme_btn"]
+Button/colors/font_color = Color(1, 1, 1, 1)
+Button/colors/font_hover_color = Color(1, 1, 1, 1)
+Button/colors/font_pressed_color = Color(1, 1, 1, 1)
+Button/colors/font_disabled_color = Color(0.45, 0.43, 0.52, 1)
+Button/font_sizes/font_size = 22
+Button/fonts/font = ExtResource("5_bold")
+Button/styles/normal = SubResource("Style_btn")
+Button/styles/hover = SubResource("Style_btn_hover")
+Button/styles/pressed = SubResource("Style_btn")
+Button/styles/disabled = SubResource("Style_btn_disabled")
+Button/styles/focus = SubResource("Style_btn_hover")
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = SubResource("Theme_btn")
+
+[node name="TopBar" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 16.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 72.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Row" type="HBoxContainer" parent="Root/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 36
+
+[node name="DayLabel" type="Label" parent="Root/TopBar/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "วันที่ 1/10"
+label_settings = SubResource("LS_top")
+vertical_alignment = 1
+
+[node name="TimeLabel" type="Label" parent="Root/TopBar/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "เวลาที่เหลือ 4:00"
+label_settings = SubResource("LS_top")
+vertical_alignment = 1
+
+[node name="Spacer" type="Control" parent="Root/TopBar/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Money" type="HBoxContainer" parent="Root/TopBar/Row"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Coin" type="TextureRect" parent="Root/TopBar/Row/Money"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_coin")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MoneyLabel" type="Label" parent="Root/TopBar/Row/Money"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "30,000 บาท"
+label_settings = SubResource("LS_money")
+vertical_alignment = 1
+
+[node name="PromptBox" type="PanelContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -200.0
+offset_top = -170.0
+offset_right = 200.0
+offset_bottom = -104.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Row" type="HBoxContainer" parent="Root/PromptBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="Key" type="TextureRect" parent="Root/PromptBox/Row"]
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("4_key")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="KeyLetter" type="Label" parent="Root/PromptBox/Row/Key"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 2.0
+offset_bottom = 34.0
+grow_horizontal = 2
+text = "E"
+label_settings = SubResource("LS_key")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PromptLabel" type="Label" parent="Root/PromptBox/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "กด E เพื่อประกอบเครื่อง"
+label_settings = SubResource("LS_prompt")
+vertical_alignment = 1
+
+[node name="BottomBar" type="HBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -340.0
+offset_top = -76.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+alignment = 2
+theme_override_constants/separation = 12
+
+[node name="PhoneButton" type="Button" parent="Root/BottomBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 52)
+layout_mode = 2
+disabled = true
+focus_mode = 0
+text = "มือถือ"
+
+[node name="CloseShopButton" type="Button" parent="Root/BottomBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 52)
+layout_mode = 2
+disabled = true
+focus_mode = 0
+text = "ปิดร้าน"

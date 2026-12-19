@@ -31,6 +31,8 @@ func _initialize() -> void:
 	test_power()
 	test_quiz()
 	test_game_state()
+	test_text_format()
+	test_world_markers()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -358,3 +360,76 @@ func test_game_state() -> void:
 	check_eq(gs.build_stats["builds_ok"], 1, "GameState นับประกอบผ่าน")
 	check_eq(gs.build_stats["fail_r2"], 1, "GameState นับผิด R2")
 	gs.free()
+
+
+# ---------- จัดรูปแบบตัวเลข ----------
+func test_text_format() -> void:
+	print("จัดรูปแบบตัวเลข")
+	check_eq(TextFormat.money(30000), "30,000 บาท", "เงิน 30,000 บาท")
+	check_eq(TextFormat.number(1234567), "1,234,567", "หลักล้าน")
+	check_eq(TextFormat.number(-1500), "-1,500", "ติดลบ")
+	check_eq(TextFormat.number(999), "999", "น้อยกว่าพัน")
+	check_eq(TextFormat.clock(240.0), "4:00", "240 วินาที = 4:00")
+	check_eq(TextFormat.clock(65.2), "1:06", "ปัดวินาทีขึ้น")
+
+
+# ---------- ฉากโลก: Marker3D ตาม GDD หัวข้อ 11.1 ----------
+## ตำแหน่งในโลกของ node (คูณ transform ขึ้นไปจนถึง root ของฉาก ไม่ต้องอยู่ใน tree)
+func world_position(node: Node3D, scene_root: Node) -> Vector3:
+	var xf: Transform3D = node.transform
+	var p: Node = node.get_parent()
+	while p != null and p != scene_root:
+		if p is Node3D:
+			xf = (p as Node3D).transform * xf
+		p = p.get_parent()
+	return xf.origin
+
+
+func test_world_markers() -> void:
+	print("ฉากโลก Marker3D")
+	var packed: PackedScene = load("res://scenes/world/shop_world.tscn")
+	check(packed != null, "โหลดฉากโลกได้")
+	if packed == null:
+		return
+	var w: Node = packed.instantiate()
+	var expected: Dictionary = {
+		"PlayerSpawn": Vector3(0, 0, 2),
+		"OrderCounter": Vector3(-4.5, 0, -3),
+		"AssemblyDesk": Vector3(-4.5, 0, 0.5),
+		"DeskTop": Vector3(-4.5, 0.9, 0.5),
+		"Shelf1": Vector3(-1.5, 0, -3.5),
+		"Shelf2": Vector3(0, 0, -3.5),
+		"Shelf3": Vector3(1.5, 0, -3.5),
+		"Shelf4": Vector3(3, 0, -3.5),
+		"ShelfSlot1": Vector3(-1.5, 1.0, -3.5),
+		"ShelfSlot2": Vector3(0, 1.0, -3.5),
+		"ShelfSlot3": Vector3(1.5, 1.0, -3.5),
+		"ShelfSlot4": Vector3(3, 1.0, -3.5),
+		"CustomerStand1": Vector3(-1.5, 0, -2.3),
+		"CustomerStand2": Vector3(0, 0, -2.3),
+		"CustomerStand3": Vector3(1.5, 0, -2.3),
+		"CustomerStand4": Vector3(3, 0, -2.3),
+		"CustomerSpawn": Vector3(4.5, 0, 3.5),
+		"ShopSign": Vector3(4.5, 2.6, 4),
+		"Generator": Vector3(5, 0, -3),
+	}
+	var script_names: Array = w.get("MARKER_NAMES")
+	check_eq(script_names.size(), expected.size(), "รายชื่อ Marker3D ในสคริปต์ครบ 19 ชื่อ")
+	for marker_name: String in expected:
+		var m: Node = w.find_child(marker_name, true, false)
+		check(m is Marker3D, "มี Marker3D ชื่อ " + marker_name)
+		if m is Marker3D:
+			var pos: Vector3 = world_position(m as Node3D, w)
+			check(pos.is_equal_approx(expected[marker_name]), "%s อยู่ที่ %s (ได้ %s)" % [marker_name, str(expected[marker_name]), str(pos)])
+	# PlayerSpawn หันหน้าไปทาง -z และ Generator หันหน้าไปทาง +z (โมเดลหันหน้า +z = ไม่หมุน)
+	var spawn: Node3D = w.find_child("PlayerSpawn", true, false)
+	check((-spawn.transform.basis.z).is_equal_approx(Vector3(0, 0, -1)), "PlayerSpawn หันหน้าไปทาง -z")
+	var gen: Node3D = w.find_child("Generator", true, false)
+	check(gen.transform.basis.z.is_equal_approx(Vector3(0, 0, 1)), "Generator หันหน้าไปทาง +z")
+	# collision ต้องเป็นกล่องธรรมดาเท่านั้น
+	var all_box: bool = true
+	for s: Node in w.find_children("*", "CollisionShape3D", true, false):
+		if not ((s as CollisionShape3D).shape is BoxShape3D):
+			all_box = false
+	check(all_box, "collision ในฉากโลกเป็น BoxShape3D ทั้งหมด")
+	w.free()
