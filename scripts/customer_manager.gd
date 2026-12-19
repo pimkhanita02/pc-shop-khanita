@@ -15,7 +15,9 @@ func _process(delta: float) -> void:
 	if world == null:
 		return
 	var has_sign: bool = bool(GameState.upgrades["shop_sign"])
-	if flow.tick_spawn(delta, GameState.occupied_shelf_slots().size(), has_sign):
+	# ไฟดับ = ลูกค้าใหม่ไม่เข้าร้าน (GDD 16.2)
+	var pcs: int = 0 if GameState.is_blackout() else GameState.occupied_shelf_slots().size()
+	if flow.tick_spawn(delta, pcs, has_sign):
 		spawn_customer()
 	if npc != null and flow.tick_wait(delta):
 		# รอครบ 20 วินาที ผู้เล่นไม่มาคุย
@@ -78,4 +80,19 @@ func _on_arrived() -> void:
 
 func _on_left() -> void:
 	npc = null
+	flow.customer_left()
+
+
+## ไฟดับ: ลูกค้าที่อยู่ในร้านเดินออกทันที
+func on_blackout() -> void:
+	if npc != null:
+		flow.stop_waiting()
+		npc.walk_out()
+
+
+## ปิดร้าน: ลูกค้าหายไปทันที และเริ่มนับเวลาคนต่อไปใหม่
+func clear() -> void:
+	if npc != null:
+		npc.queue_free()
+		npc = null
 	flow.customer_left()

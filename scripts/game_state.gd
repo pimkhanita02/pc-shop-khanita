@@ -7,6 +7,9 @@ const START_MONEY: int = 30000
 const MAX_DAYS: int = 10
 const BASE_SHELVES: int = 2
 const MAX_SHELVES: int = 4
+const DAY_SECONDS: float = 240.0
+const GOAL_MONEY: int = 100000
+const BLACKOUT_MESSAGE: String = "ไฟดับ ใช้งานไม่ได้"
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -32,6 +35,12 @@ var build_stats: Dictionary = PCBuild.new_stats()
 var desk_build: Dictionary = {}
 ## เครื่องที่ขายได้รวมทุกวัน
 var pcs_sold: int = 0
+## กำไรรวมทุกวัน (ผลรวมกำไรวันนี้ของทุกวันที่จบแล้ว)
+var profit_total: int = 0
+## เวลาที่เหลือของวันนี้ (วินาที)
+var time_left: float = DAY_SECONDS
+## ตัวเลขของวันนี้ (ใช้ในหน้าสรุปวัน)
+var today: Dictionary = _new_today()
 
 
 func _ready() -> void:
@@ -57,6 +66,68 @@ func new_game() -> void:
 	build_stats = PCBuild.new_stats()
 	desk_build = {}
 	pcs_sold = 0
+	profit_total = 0
+	time_left = DAY_SECONDS
+	today = _new_today()
+
+
+static func _new_today() -> Dictionary:
+	return {"sold": 0, "revenue": 0, "parts_spent": 0, "upgrade_spent": 0}
+
+
+# ---------- วันและการปิดร้าน (GDD หัวข้อ 7) ----------
+
+## ให้เวลาของวันเดิน delta วินาที (เรียกเฉพาะตอนอยู่ในร้านระหว่างวัน)
+## พลังงานลด และนับถอยหลังคำถามไปพร้อมกัน
+## คืนเหตุการณ์: warning (พลังงานเพิ่งต่ำกว่า 20), blackout (เพิ่งไฟดับ), day_over (หมดเวลา)
+func tick_day(delta: float) -> Dictionary:
+	var was_blackout: bool = power.is_blackout()
+	time_left = maxf(time_left - delta, 0.0)
+	var warning: bool = power.tick(delta)
+	quiz.tick(delta)
+	return {
+		"warning": warning,
+		"blackout": power.is_blackout() and not was_blackout,
+		"day_over": time_left <= 0.0,
+	}
+
+
+## ปิดร้าน: คิดกำไรวันนี้ รวมเข้ากำไรรวม แล้วคืนข้อมูลหน้าสรุปวัน
+func end_day() -> Dictionary:
+	time_left = 0.0
+	var summary: Dictionary = DaySummary.make(day, int(today["sold"]), int(today["revenue"]),
+		int(today["parts_spent"]), int(today["upgrade_spent"]), money)
+	profit_total += int(summary["profit"])
+	return summary
+
+
+## เปิดร้านวันใหม่: วัน +1 ตลาดเปลี่ยนราคา เวลาเริ่มใหม่ พลังงานยกไปจากเมื่อวาน
+func start_new_day() -> void:
+	day += 1
+	market.new_day(rng)
+	time_left = DAY_SECONDS
+	today = _new_today()
+
+
+# ---------- ไฟฟ้าและคำถาม (GDD หัวข้อ 16) ----------
+
+func is_blackout() -> bool:
+	return power.is_blackout()
+
+
+## ตอบคำถามข้อปัจจุบัน: ถูก = พลังงาน +20 (ไม่เกิน 100)
+func answer_quiz(choice: int) -> bool:
+	var correct: bool = quiz.answer(choice)
+	if correct:
+		power.add_correct()
+	return correct
+
+
+## ไปคำถามข้อต่อไป (ต้องตอบแล้ว นับถอยหลังครบ และพลังงานยังไม่เต็ม)
+func next_question() -> bool:
+	if power.is_full():
+		return false
+	return quiz.next(rng)
 
 
 ## จำนวนช่องชั้นวางที่ใช้ได้ (2 + อัปเกรด)
@@ -78,16 +149,18 @@ func inventory_count(part_id: String) -> int:
 	return int(inventory.get(part_id, 0))
 
 
-## ซื้อได้ไหม: ปลดล็อกแล้ว และเงินพอ
+## ซื้อได้ไหม: ไฟไม่ดับ ปลดล็อกแล้ว และเงินพอ
 func can_buy(part_id: String) -> bool:
-	return parts.has(part_id) and is_part_unlocked(part_id) and money >= part_price(part_id)
+	return not is_blackout() and parts.has(part_id) and is_part_unlocked(part_id) and money >= part_price(part_id)
 
 
 ## ซื้อชิ้นส่วน 1 ชิ้น ราคาตลาดวันนี้ เข้าคลังทันที คืน true ถ้าซื้อสำเร็จ
 func buy_part(part_id: String) -> bool:
 	if not can_buy(part_id):
 		return false
-	money -= part_price(part_id)
+	var price: int = part_price(part_id)
+	money -= price
+	today["parts_spent"] = int(today["parts_spent"]) + price
 	inventory[part_id] = inventory_count(part_id) + 1
 	return true
 
@@ -141,7 +214,7 @@ func is_shelf_free(slot: int) -> bool:
 
 ## วางเครื่องรอวางลำดับที่ pending_index ลงช่อง slot คืน true ถ้าสำเร็จ
 func place_pc(pending_index: int, slot: int) -> bool:
-	if not is_shelf_free(slot) or pending_index < 0 or pending_index >= pending_pcs.size():
+	if is_blackout() or not is_shelf_free(slot) or pending_index < 0 or pending_index >= pending_pcs.size():
 		return false
 	shelves[slot] = pending_pcs[pending_index]
 	pending_pcs.remove_at(pending_index)
@@ -155,12 +228,17 @@ func sell_pc(slot: int, price: int) -> bool:
 	money += price
 	shelves[slot] = null
 	pcs_sold += 1
+	today["sold"] = int(today["sold"]) + 1
+	today["revenue"] = int(today["revenue"]) + price
 	return true
 
 
 ## ตรวจเครื่องตามกฎ R1–R4 และนับสถิติทุกครั้งที่กดประกอบ
 ## ผ่าน = หักชิ้นส่วนจากคลัง แล้วเครื่องไปอยู่ใน "เครื่องรอวาง" / ไม่ผ่าน = ไม่เสียชิ้นส่วน
+## ไฟดับ = ประกอบไม่ได้ (ไม่นับสถิติ เพราะยังไม่ได้ตรวจกฎ)
 func assemble(build: Dictionary) -> Dictionary:
+	if is_blackout():
+		return {"ok": false, "errors": [BLACKOUT_MESSAGE], "rules": [], "blackout": true}
 	var result: Dictionary = PCBuild.check(build, parts)
 	PCBuild.record_stats(build_stats, result)
 	if bool(result["ok"]):

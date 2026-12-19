@@ -62,3 +62,23 @@ func part_price(part: Dictionary) -> int:
 ## ปัดเป็นหลักสิบ (ใกล้ที่สุด)
 static func round_to_ten(value: float) -> int:
 	return int(roundf(value / 10.0)) * 10
+
+
+## เปลี่ยนไปกี่ % เทียบเมื่อวาน (บวก = ขึ้น ลบ = ลง)
+func change_percent(category: String) -> float:
+	var y: float = get_yesterday_multiplier(category)
+	if y <= 0.0:
+		return 0.0
+	return (get_multiplier(category) / y - 1.0) * 100.0
+
+
+## ชิ้นส่วนระดับ 1 ที่ราคาฐานถูกที่สุดในหมวด (ใช้ในแอปราคาตลาด) คืน id หรือ ""
+static func cheapest_tier1(parts: Dictionary, category: String) -> String:
+	var best: String = ""
+	for id: String in parts:
+		var p: Dictionary = parts[id]
+		if String(p["category"]) != category or int(p["tier"]) != 1:
+			continue
+		if best == "" or int(p["base_price"]) < int(parts[best]["base_price"]):
+			best = id
+	return best

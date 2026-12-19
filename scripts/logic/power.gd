@@ -56,3 +56,13 @@ func _check_warning() -> bool:
 		warning_armed = false
 		return true
 	return false
+
+
+## ระดับสีของแถบพลังงาน (GDD 16.1): "green" มากกว่า 50, "yellow" 21–50, "red" 20 ลงมา
+func color_level() -> String:
+	var v: int = display_value()
+	if v > 50:
+		return "green"
+	if v > 20:
+		return "yellow"
+	return "red"

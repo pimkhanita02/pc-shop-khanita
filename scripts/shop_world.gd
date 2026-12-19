@@ -196,3 +196,32 @@ func show_floating_text(at: Vector3, text: String, color: Color = Color("2E9A6E"
 	tw.tween_property(l, "modulate:a", 0.0, 1.2).set_delay(0.4)
 	tw.tween_property(l, "outline_modulate:a", 0.0, 1.2).set_delay(0.4)
 	tw.chain().tween_callback(l.queue_free)
+
+
+# ---------- ไฟดับ (GDD หัวข้อ 16.2) ----------
+
+## แสงที่เหลือตอนไฟดับ (ประมาณ 30%)
+const BLACKOUT_LIGHT: float = 0.3
+
+var _light_saved: bool = false
+var _sun_energy: float = 1.0
+var _ambient_energy: float = 1.0
+var _sky_energy: float = 1.0
+
+
+## ไฟดับ = แสงในร้านหรี่เหลือประมาณ 30% / ไฟมา = กลับเหมือนเดิม
+func set_blackout(on: bool) -> void:
+	var sun: DirectionalLight3D = get_node_or_null("Sun") as DirectionalLight3D
+	var env_node: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if sun == null or env_node == null or env_node.environment == null:
+		return
+	var env: Environment = env_node.environment
+	if not _light_saved:
+		_sun_energy = sun.light_energy
+		_ambient_energy = env.ambient_light_energy
+		_sky_energy = env.background_energy_multiplier
+		_light_saved = true
+	var k: float = BLACKOUT_LIGHT if on else 1.0
+	sun.light_energy = _sun_energy * k
+	env.ambient_light_energy = _ambient_energy * k
+	env.background_energy_multiplier = _sky_energy * k

@@ -1,23 +1,37 @@
 extends Node3D
 
 ## ฉากหลัก: ร้าน 3 มิติ + ผู้เล่น + HUD
-## ระบบ "กด E" กลาง: หาจุดใช้งาน (Interactable) ที่ใกล้ที่สุดในระยะ แล้วแสดงข้อความกลางจอล่าง
+## - ระบบ "กด E" กลาง: หาจุดใช้งาน (Interactable) ที่ใกล้ที่สุดในระยะ แล้วแสดงข้อความกลางจอล่าง
+## - วัน 240 วินาที (GDD 7), มือถือ (GDD 8), ไฟฟ้าและเครื่องปั่นไฟ (GDD 16)
+## - เวลาของวันและพลังงานเดินต่อทุกหน้าต่าง หยุดเฉพาะตอนหน้าสรุปวัน
 
-## ส่งต่อเมื่อผู้เล่นกด E ที่จุดใช้งาน (ขั้นต่อไปต่อสัญญาณนี้เพื่อเปิดหน้าต่าง)
+## ส่งต่อเมื่อผู้เล่นกด E ที่จุดใช้งาน
 signal interacted(action_id: String, source: Interactable)
-
-const DAY_SECONDS: float = 240.0
 
 const ORDER_WINDOW: PackedScene = preload("res://scenes/ui/order_window.tscn")
 const ASSEMBLY_WINDOW: PackedScene = preload("res://scenes/ui/assembly_window.tscn")
 const PLACE_WINDOW: PackedScene = preload("res://scenes/ui/place_window.tscn")
 const OFFER_WINDOW: PackedScene = preload("res://scenes/ui/offer_window.tscn")
+const QUIZ_WINDOW: PackedScene = preload("res://scenes/ui/quiz_window.tscn")
+const SUMMARY_WINDOW: PackedScene = preload("res://scenes/ui/summary_window.tscn")
+const PHONE: PackedScene = preload("res://scenes/ui/phone.tscn")
+
+## จุดใช้งานที่ใช้ไม่ได้ตอนไฟดับ (GDD 16.2)
+const NEEDS_POWER: Array[String] = ["order", "assembly", "shelf"]
+const WARNING_TEXT: String = "พลังงานใกล้หมด ไปเติมที่เครื่องปั่นไฟ"
 
 ## มีหน้าต่าง 2 มิติเปิดอยู่ไหม (ระหว่างเปิด ผู้เล่นหยุดเดินและกล้องหยุดหมุน)
 var ui_open: bool = false
 ## หน้าต่างที่เปิดอยู่ (null = ไม่มี)
 var current_window: CanvasLayer = null
+## มือถือ (เปิดซ้อนหน้าต่างอื่นได้ เช่น ดูราคากลางระหว่างคุยกับลูกค้า)
+var phone: CanvasLayer = null
+## หน้าสรุปวัน (null = อยู่ในร้านระหว่างวัน)
+var summary_window: CanvasLayer = null
+## เวลาของวันกำลังเดินไหม (false = อยู่หน้าสรุปวัน)
+var day_running: bool = true
 var _current: Interactable = null
+var _blackout_shown: bool = false
 
 @onready var world: Node3D = $ShopWorld
 @onready var player: CharacterBody3D = $Player
@@ -26,29 +40,59 @@ var _current: Interactable = null
 
 
 func _ready() -> void:
+	interacted.connect(_on_interacted)
+	hud.phone_pressed.connect(toggle_phone)
+	hud.close_shop_pressed.connect(end_day)
+	customers.world = world
+	_enter_shop()
+
+
+## เข้าร้าน (เริ่มเกม หรือเปิดวันใหม่): ผู้เล่นอยู่ที่ PlayerSpawn ฉากตรงกับ GameState
+func _enter_shop() -> void:
 	world.set_shelf_count(GameState.shelf_count())
 	world.set_sign_visible(bool(GameState.upgrades["shop_sign"]))
 	player.place_at(world.get_marker("PlayerSpawn"))
-	hud.set_day(GameState.day, GameState.MAX_DAYS)
-	hud.set_time_left(DAY_SECONDS)
-	hud.set_money(GameState.money)
-	hud.set_buttons_enabled(false, false)
-	interacted.connect(_on_interacted)
-	customers.world = world
 	update_desk_models()
 	update_shelf_models()
+	hud.set_day(GameState.day, GameState.MAX_DAYS)
+	hud.set_buttons_enabled(true, true)
+	day_running = true
+	_apply_blackout(GameState.is_blackout())
+	_refresh_hud()
+	_refresh_ui_lock()
 
 
-func _process(_delta: float) -> void:
-	hud.set_money(GameState.money)
+func _process(delta: float) -> void:
+	if day_running:
+		var events: Dictionary = GameState.tick_day(delta)
+		if bool(events["warning"]):
+			hud.show_toast(WARNING_TEXT, UIStyle.MONEY, 3.0)
+		if bool(events["day_over"]):
+			end_day()
+	if GameState.is_blackout() != _blackout_shown:
+		_apply_blackout(GameState.is_blackout())
+	_refresh_hud()
 	_update_interaction()
 
 
+func _refresh_hud() -> void:
+	hud.set_money(GameState.money)
+	hud.set_time_left(GameState.time_left)
+	hud.set_energy(GameState.power.display_value(), GameState.power.color_level())
+
+
 func _input(event: InputEvent) -> void:
-	# Esc ปิดหน้าต่างที่เปิดอยู่
-	if event.is_action_pressed("ui_cancel") and current_window != null:
+	# Esc ปิดมือถือก่อน แล้วจึงปิดหน้าต่าง (หน้าสรุปวันปิดด้วย Esc ไม่ได้)
+	if event.is_action_pressed("ui_cancel"):
+		if phone != null:
+			get_viewport().set_input_as_handled()
+			close_phone()
+		elif current_window != null:
+			get_viewport().set_input_as_handled()
+			close_window()
+	elif event.is_action_pressed("phone"):
 		get_viewport().set_input_as_handled()
-		close_window()
+		toggle_phone()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -59,6 +103,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_interacted(action_id: String, source: Interactable) -> void:
+	if NEEDS_POWER.has(action_id) and GameState.is_blackout():
+		hud.show_toast(GameState.BLACKOUT_MESSAGE, UIStyle.ERROR_RED)
+		return
 	match action_id:
 		"order":
 			open_window(ORDER_WINDOW.instantiate())
@@ -70,6 +117,8 @@ func _on_interacted(action_id: String, source: Interactable) -> void:
 			open_place_window(source.slot)
 		"customer":
 			open_offer_window()
+		"generator":
+			open_quiz_window()
 
 
 ## หน้าต่างวางเครื่องของช่อง slot (0–3)
@@ -99,12 +148,21 @@ func open_offer_window() -> void:
 	open_window(w)
 
 
+## หน้าต่างคำถามที่เครื่องปั่นไฟ (พลังงานเต็ม = ขึ้นข้อความแทน)
+func open_quiz_window() -> void:
+	if GameState.power.is_full():
+		hud.show_toast("พลังงานเต็มแล้ว", UIStyle.OK_GREEN)
+		return
+	open_window(QUIZ_WINDOW.instantiate())
+
+
 ## ขายได้: เงินเพิ่ม เครื่องหายจากชั้นทั้งชุด ตัวเลข "+เงิน" ลอยขึ้นแล้วจางหาย
 func _on_sold(slot: int) -> void:
 	var price: int = customers.sell()
 	if price <= 0:
 		return
 	update_shelf_models()
+	_refresh_phone()
 	var at: Vector3 = world.get_marker("ShelfSlot%d" % (slot + 1)).global_position + Vector3(0, 0.6, 0)
 	world.show_floating_text(at, "+" + TextFormat.money(price))
 
@@ -114,6 +172,14 @@ func update_shelf_models() -> void:
 	world.update_shelves(GameState.shelves, GameState.shelf_count())
 
 
+## วาดโมเดลบนโต๊ะประกอบตามช่องและเครื่องรอวางล่าสุด
+func update_desk_models() -> void:
+	var latest: Dictionary = GameState.pending_pcs.back() if not GameState.pending_pcs.is_empty() else {}
+	world.update_desk(GameState.desk_build, latest)
+
+
+# ---------- หน้าต่าง ----------
+
 ## เปิดหน้าต่าง 2 มิติ (ทีละบาน)
 func open_window(window: CanvasLayer) -> void:
 	if current_window != null:
@@ -121,7 +187,7 @@ func open_window(window: CanvasLayer) -> void:
 	current_window = window
 	window.closed.connect(_on_window_closed.bind(window))
 	add_child(window)
-	set_ui_open(true)
+	_refresh_ui_lock()
 
 
 func close_window() -> void:
@@ -132,13 +198,39 @@ func close_window() -> void:
 func _on_window_closed(window: CanvasLayer) -> void:
 	if window == current_window:
 		current_window = null
-		set_ui_open(false)
+		_refresh_ui_lock()
 
 
-## วาดโมเดลบนโต๊ะประกอบตามช่องและเครื่องรอวางล่าสุด
-func update_desk_models() -> void:
-	var latest: Dictionary = GameState.pending_pcs.back() if not GameState.pending_pcs.is_empty() else {}
-	world.update_desk(GameState.desk_build, latest)
+## เปิด/ปิดมือถือ (เฉพาะตอนอยู่ในร้านระหว่างวัน)
+func toggle_phone() -> void:
+	if phone != null:
+		close_phone()
+	elif day_running:
+		phone = PHONE.instantiate()
+		phone.closed.connect(_on_phone_closed.bind(phone))
+		add_child(phone)
+		_refresh_ui_lock()
+
+
+func close_phone() -> void:
+	if phone != null:
+		phone.close()
+
+
+func _on_phone_closed(p: CanvasLayer) -> void:
+	if p == phone:
+		phone = null
+		_refresh_ui_lock()
+
+
+func _refresh_phone() -> void:
+	if phone != null:
+		phone.refresh()
+
+
+## มีหน้าต่าง มือถือ หรือหน้าสรุปวันเปิดอยู่ = ผู้เล่นหยุดเดิน กล้องหยุดหมุน
+func _refresh_ui_lock() -> void:
+	set_ui_open(current_window != null or phone != null or summary_window != null)
 
 
 ## เปิด/ปิดสถานะ "มีหน้าต่างเปิดอยู่"
@@ -147,7 +239,51 @@ func set_ui_open(open: bool) -> void:
 	player.input_enabled = not open
 	if open:
 		hud.hide_prompt()
+		_current = null
 
+
+# ---------- ไฟดับ (GDD 16.2) ----------
+
+func _apply_blackout(on: bool) -> void:
+	_blackout_shown = on
+	world.set_blackout(on)
+	hud.set_blackout(on)
+	if on:
+		# สั่งชิ้นส่วน ประกอบ วางเครื่อง และข้อเสนอ ใช้ไม่ได้: ปิดหน้าต่างเหล่านี้ / ลูกค้าเดินออกทันที
+		if current_window != null and not current_window.has_signal("answered"):
+			close_window()
+		customers.on_blackout()
+
+
+# ---------- วันและการปิดร้าน (GDD 7) ----------
+
+## หมดเวลาหรือกด "ปิดร้าน": ไปหน้าสรุปวัน (เวลาและพลังงานหยุด)
+func end_day() -> void:
+	if not day_running:
+		return
+	day_running = false
+	close_window()
+	close_phone()
+	customers.clear()
+	hud.set_buttons_enabled(false, false)
+	var summary: Dictionary = GameState.end_day()
+	summary_window = SUMMARY_WINDOW.instantiate()
+	summary_window.summary = summary
+	summary_window.next_day_pressed.connect(start_new_day)
+	summary_window.closed.connect(func() -> void:
+		summary_window = null
+		_refresh_ui_lock())
+	add_child(summary_window)
+	_refresh_ui_lock()
+
+
+## ปุ่ม "เปิดร้านวันใหม่": วัน +1 ตลาดเปลี่ยนราคา ผู้เล่นกลับไปที่ PlayerSpawn
+func start_new_day() -> void:
+	GameState.start_new_day()
+	_enter_shop()
+
+
+# ---------- ระบบ "กด E" ----------
 
 ## หาจุดใช้งานที่ใกล้ที่สุดในระยะของมัน
 func find_nearest_interactable() -> Interactable:
@@ -255,3 +391,52 @@ func debug_customer_waiting() -> void:
 func debug_offer() -> void:
 	debug_customer_waiting()
 	open_offer_window()
+
+
+## ผ่านไป 3 วัน (ตลาดเปลี่ยน 3 ครั้ง) แล้วเปิดมือถือแอปราคาตลาด
+func debug_phone_after_3_days() -> void:
+	for i: int in 3:
+		end_day()
+		summary_window.close()
+		start_new_day()
+	toggle_phone()
+
+
+## มีรายรับและรายจ่ายนิดหน่อย แล้วปิดร้าน (หน้าสรุปวัน)
+func debug_summary() -> void:
+	for id: String in ["case_std", "mb_a4", "cpu_a3", "ram_d4_16", "ssd_512", "psu_450"]:
+		GameState.buy_part(id)
+	GameState.shelves[0] = {"case": "case_std", "mainboard": "mb_a4", "cpu": "cpu_a3",
+		"ram": "ram_d4_16", "storage": "ssd_512", "psu": "psu_450"}
+	GameState.sell_pc(0, 14320)
+	end_day()
+
+
+## พลังงาน 40 แล้วเปิดหน้าต่างคำถามและตอบผิด 1 ข้อ (เห็นเฉลย คำอธิบาย และนับถอยหลัง)
+func debug_quiz_answered() -> void:
+	GameState.power.energy = 40.0
+	_debug_stand_near("Generator")
+	open_quiz_window()
+	var q: Dictionary = GameState.quiz.current()
+	current_window.answer((int(q["answer"]) + 1) % 4)
+
+
+## พลังงานหมด ไฟดับ ผู้เล่นยืนหน้าเคาน์เตอร์แล้วกด E
+func debug_blackout() -> void:
+	GameState.shelves[0] = {"case": "case_std", "mainboard": "mb_a4", "cpu": "cpu_a3",
+		"ram": "ram_d4_16", "storage": "ssd_512", "psu": "psu_450"}
+	update_shelf_models()
+	GameState.power.energy = 0.0
+	GameState.power.warning_armed = false  # เตือนไปแล้วก่อนไฟดับ (เล่นจริงเตือนที่ 20)
+	_debug_stand_near("OrderCounter")
+	_on_interacted("order", null)
+
+
+## ย้ายผู้เล่นไปยืนหน้าจุดใช้งาน (ทาง +z ของมาร์กเกอร์ 1.2 เมตร) หันเข้าหา
+func _debug_stand_near(marker_name: String) -> void:
+	var m: Marker3D = world.get_marker(marker_name)
+	var front: Vector3 = m.global_basis.z.normalized()
+	player.global_position = m.global_position + front * 1.2
+	player.velocity = Vector3.ZERO
+	player.face_direction(-front)
+	player.camera_pivot.rotation.y = atan2(front.x, front.z) + 0.4

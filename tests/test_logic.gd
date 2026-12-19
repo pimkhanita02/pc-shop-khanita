@@ -38,6 +38,9 @@ func _initialize() -> void:
 	test_tech_info()
 	test_shelf_and_sell()
 	test_customer_flow()
+	test_day_cycle()
+	test_blackout_and_quiz()
+	test_phone_helpers()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -611,3 +614,132 @@ func test_customer_flow() -> void:
 			ok = false
 	check(ok, "ลูกค้าเลือกเฉพาะช่องที่มีเครื่อง")
 	check_eq(CustomerFlow.pick_shelf([], rng), -1, "ไม่มีเครื่องบนชั้น = -1")
+
+
+# ---------- วันและการปิดร้าน ----------
+func test_day_cycle() -> void:
+	print("วันและการปิดร้าน")
+	var gs: Node = new_game_state()
+	check_eq(gs.time_left, 240.0, "เริ่มวันมีเวลา 240 วินาที")
+	for cat: String in BASIC:
+		gs.buy_part(BASIC[cat])   # ใช้เงินซื้อชิ้นส่วน 10,900
+	gs.shelves[0] = BASIC.duplicate()
+	gs.sell_pc(0, 14000)
+	gs.shelves[1] = BASIC.duplicate()
+	gs.sell_pc(1, 12000)
+	var ev: Dictionary = gs.tick_day(100.0)
+	check(not bool(ev["day_over"]), "ผ่านไป 100 วินาทียังไม่หมดวัน")
+	check_eq(gs.time_left, 140.0, "เวลาเหลือ 140")
+	ev = gs.tick_day(140.0)
+	check(bool(ev["day_over"]), "ครบ 240 วินาที หมดวัน")
+	var s: Dictionary = gs.end_day()
+	check_eq(s["sold"], 2, "สรุป: ขาย 2 เครื่อง")
+	check_eq(s["revenue"], 26000, "สรุป: รายรับ 26,000")
+	check_eq(s["parts_spent"], 10900, "สรุป: ซื้อชิ้นส่วน 10,900")
+	check_eq(s["upgrade_spent"], 0, "สรุป: ซื้ออัปเกรด 0")
+	check_eq(s["profit"], 26000 - 10900, "สรุป: กำไรวันนี้ = รายรับ − ชิ้นส่วน − อัปเกรด")
+	check_eq(s["money"], 30000 - 10900 + 26000, "สรุป: เงินคงเหลือ")
+	check_eq(gs.profit_total, 15100, "กำไรรวมเพิ่มตามกำไรวันนี้")
+	check_eq(DaySummary.profit(5000, 3000, 4000), -2000, "กำไรติดลบได้ (ขาดทุน)")
+
+	# ขึ้นวันใหม่: ราคาเปลี่ยน ประวัติไม่เกิน 7 วัน พลังงานยกไป ตัวเลขวันนี้เริ่มใหม่
+	var energy_before: float = gs.power.energy
+	var before: Dictionary = gs.market.multipliers.duplicate()
+	gs.start_new_day()
+	check_eq(gs.day, 2, "วัน +1")
+	check_eq(gs.time_left, 240.0, "เวลาเริ่มใหม่ 240")
+	check_eq(gs.power.energy, energy_before, "พลังงานยกไปวันใหม่ ไม่เติมฟรี")
+	check_eq(gs.today["revenue"], 0, "รายรับวันนี้เริ่มที่ 0")
+	var changed: bool = false
+	for cat: String in Market.CATEGORIES:
+		if not is_equal_approx(float(before[cat]), gs.market.get_multiplier(cat)):
+			changed = true
+	check(changed, "ขึ้นวันใหม่แล้วราคาตลาดเปลี่ยน")
+	for i: int in 12:
+		gs.start_new_day()
+	var hist_ok: bool = true
+	for cat: String in Market.CATEGORIES:
+		if (gs.market.history[cat] as Array).size() > 7:
+			hist_ok = false
+	check(hist_ok, "ผ่านไป 13 วัน ประวัติไม่เกิน 7 วัน")
+	check_eq(gs.profit_total, 15100, "ขึ้นวันใหม่ไม่เปลี่ยนกำไรรวม")
+	gs.free()
+
+
+# ---------- ไฟดับและคำถาม ----------
+func test_blackout_and_quiz() -> void:
+	print("ไฟดับและคำถาม")
+	var gs: Node = new_game_state()
+	gs.tick_day(100.0)
+	check(gs.power.energy < 100.0, "พลังงานลดตามเวลาของวัน")
+	var ev: Dictionary = gs.tick_day(70.0)
+	check(not bool(ev["warning"]), "ยังไม่ต่ำกว่า 20 ไม่เตือน")
+	ev = gs.tick_day(25.0)
+	check(bool(ev["warning"]), "ลดต่ำกว่า 20 แล้วเตือน")
+	ev = gs.tick_day(60.0)
+	check(bool(ev["blackout"]), "พลังงานหมด = ไฟดับ (เหตุการณ์ blackout)")
+	check(gs.is_blackout(), "สถานะไฟดับ")
+
+	# ไฟดับ: สั่งชิ้นส่วน ประกอบ วางเครื่อง ไม่ได้
+	var money_before: int = gs.money
+	check(not gs.can_buy("case_std"), "ไฟดับ ซื้อไม่ได้")
+	check(not gs.buy_part("case_std"), "ไฟดับ กดซื้อไม่สำเร็จ")
+	check_eq(gs.money, money_before, "ไฟดับ เงินไม่ลด")
+	for cat: String in BASIC:
+		gs.inventory[BASIC[cat]] = 1
+		gs.desk_build[cat] = BASIC[cat]
+	var r: Dictionary = gs.assemble_desk()
+	check(not bool(r["ok"]), "ไฟดับ ประกอบไม่ได้")
+	check_eq(r["errors"], ["ไฟดับ ใช้งานไม่ได้"], "ข้อความไฟดับ")
+	check_eq(gs.build_stats["builds_ok"] + gs.build_stats["builds_fail"], 0, "ไฟดับ ไม่นับสถิติการประกอบ")
+	check_eq(gs.pending_pcs.size(), 0, "ไฟดับ ไม่ได้เครื่อง")
+	gs.pending_pcs.append(BASIC.duplicate())
+	check(not gs.place_pc(0, 0), "ไฟดับ วางเครื่องไม่ได้")
+
+	# ตอบถูกผ่าน GameState: พลังงาน +20 และ quiz_correct +1 ไฟกลับมา
+	var q: Dictionary = gs.quiz.current()
+	check(gs.answer_quiz(int(q["answer"])), "ตอบถูก")
+	check_eq(gs.power.energy, 20.0, "ตอบถูก พลังงาน +20")
+	check_eq(gs.quiz.quiz_correct, 1, "quiz_correct +1")
+	check(not gs.is_blackout(), "พลังงานมากกว่า 0 ไฟกลับมา")
+	check(gs.buy_part("case_std"), "ไฟกลับมา ซื้อได้อีก")
+	check(gs.next_question(), "ไปข้อต่อไปได้")
+	var q2: Dictionary = gs.quiz.current()
+	check(not gs.answer_quiz((int(q2["answer"]) + 1) % 4), "ตอบผิด")
+	check_eq(gs.power.energy, 20.0, "ตอบผิด พลังงานไม่เพิ่ม")
+	check_eq(gs.quiz.quiz_wrong, 1, "quiz_wrong +1")
+	check(not gs.next_question(), "ตอบผิดแล้วยังไปข้อต่อไปไม่ได้")
+	gs.tick_day(5.0)
+	check(gs.next_question(), "ผ่านไป 5 วินาทีของวัน ไปข้อต่อไปได้")
+
+	# พลังงานเต็มแล้วไปข้อต่อไปไม่ได้
+	gs.power.energy = 95.0
+	var q3: Dictionary = gs.quiz.current()
+	gs.answer_quiz(int(q3["answer"]))
+	check_eq(gs.power.energy, 100.0, "ตอบถูกตอน 95 ได้ 100 ไม่เกิน")
+	check(not gs.next_question(), "พลังงานเต็ม ไปข้อต่อไปไม่ได้")
+	gs.free()
+
+
+# ---------- ตัวช่วยของมือถือและพลังงาน ----------
+func test_phone_helpers() -> void:
+	print("มือถือและแถบพลังงาน")
+	var m: Market = Market.new()
+	m.history["ram"] = [1.0, 1.1]
+	m.multipliers["ram"] = 1.1
+	check(absf(m.change_percent("ram") - 10.0) < 0.001, "ราคาขึ้น 10% เทียบเมื่อวาน")
+	m.history["cpu"] = [1.0, 0.9]
+	m.multipliers["cpu"] = 0.9
+	check(absf(m.change_percent("cpu") + 10.0) < 0.001, "ราคาลง 10% เทียบเมื่อวาน")
+	check_eq(m.change_percent("gpu"), 0.0, "วันแรกไม่เปลี่ยน")
+	check_eq(Market.cheapest_tier1(parts, "cpu"), "cpu_a3", "CPU ระดับ 1 ถูกสุด = CPU A3")
+	check_eq(Market.cheapest_tier1(parts, "ram"), "ram_d4_16", "RAM ระดับ 1 ถูกสุด")
+	check_eq(Market.cheapest_tier1(parts, "gpu"), "gpu_g1", "การ์ดจอระดับ 1 ถูกสุด")
+	var phone: Script = load("res://scripts/phone.gd")
+	check_eq(phone.change_text(3.24), "▲ 3.2%", "ลูกศรขึ้น")
+	check_eq(phone.change_text(-1.5), "▼ 1.5%", "ลูกศรลง")
+	check_eq(phone.change_text(0.0), "– 0.0%", "ไม่เปลี่ยน")
+	check_eq(Power.new(51.0).color_level(), "green", "พลังงาน 51 สีเขียว")
+	check_eq(Power.new(50.0).color_level(), "yellow", "พลังงาน 50 สีเหลือง")
+	check_eq(Power.new(21.0).color_level(), "yellow", "พลังงาน 21 สีเหลือง")
+	check_eq(Power.new(20.0).color_level(), "red", "พลังงาน 20 สีแดง")
