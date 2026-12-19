@@ -57,12 +57,15 @@ var session_id: String = ""
 var play_seconds: float = 0.0
 ## แถวคะแนนที่ยังส่งไม่สำเร็จ (GDD 15.4) เก็บในเซฟ ไม่ถูกล้างเมื่อเริ่มเกมใหม่
 var pending_scores: Array = []
+## การตั้งค่าเปิด/ปิดเสียง (GDD 17.2) เก็บในเซฟ ไม่ถูกล้างเมื่อเริ่มเกมใหม่
+var sound_on: bool = true
 
 
 func _ready() -> void:
 	rng.randomize()
 	parts = PCBuild.load_parts()
 	new_game()
+	load_settings_from_save()
 
 
 ## เริ่มเกมใหม่ทั้งหมด
@@ -234,6 +237,7 @@ func to_save_dict() -> Dictionary:
 		"session_id": session_id,
 		"play_seconds": play_seconds,
 		"pending_scores": pending_scores.duplicate(true),
+		"settings": {"sound_on": sound_on},
 	}
 
 
@@ -293,6 +297,7 @@ func apply_save_dict(d: Dictionary) -> bool:
 	session_id = String(d.get("session_id", ""))
 	play_seconds = maxf(float(d.get("play_seconds", 0.0)), 0.0)
 	pending_scores = _rows_from(d.get("pending_scores", []))
+	sound_on = bool((d.get("settings", {}) as Dictionary).get("sound_on", true))
 	return true
 
 
@@ -502,3 +507,27 @@ func assemble(build: Dictionary) -> Dictionary:
 ## ราคากลางวันนี้ของเครื่อง
 func fair_price(pc: Dictionary) -> int:
 	return PCBuild.fair_price(pc, parts, market)
+
+
+# ---------- การตั้งค่าเสียง (GDD 17.2) ----------
+
+## เขียนเฉพาะการตั้งค่าเสียงลงไฟล์เซฟเดิม (ถ้ายังไม่มีเซฟ ค่าจะถูกเก็บตอนเซฟครั้งถัดไป)
+func write_settings_to_save(path: String = SAVE_PATH) -> void:
+	if not has_save(path):
+		return
+	var d: Dictionary = SaveData.from_json(FileAccess.get_file_as_string(path))
+	if d.is_empty():
+		return
+	d["settings"] = {"sound_on": sound_on}
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(SaveData.to_json(d))
+		file.close()
+
+
+## ตอนเปิดเกม: อ่านเฉพาะการตั้งค่าเสียงจากเซฟ
+func load_settings_from_save(path: String = SAVE_PATH) -> void:
+	if not has_save(path):
+		return
+	var d: Dictionary = SaveData.from_json(FileAccess.get_file_as_string(path))
+	sound_on = bool((d.get("settings", {}) as Dictionary).get("sound_on", true))

@@ -44,6 +44,8 @@ func spawn_customer() -> CustomerNPC:
 	world.add_child(n)
 	n.arrived.connect(_on_arrived)
 	n.left_shop.connect(_on_left)
+	# ลูกค้าเริ่มเดินจาก CustomerSpawn = เสียงประตูเปิด
+	Sound.play_sfx("door_open")
 	npc = n
 	return n
 
@@ -79,6 +81,8 @@ func _on_arrived() -> void:
 
 
 func _on_left() -> void:
+	# ลูกค้าถึง CustomerSpawn แล้วหายไป = เสียงประตูปิด
+	Sound.play_sfx("door_close")
 	npc = null
 	flow.customer_left()
 

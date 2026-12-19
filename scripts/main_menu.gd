@@ -29,7 +29,12 @@ func _ready() -> void:
 	world.set_sign_visible(false)
 	camera.make_current()
 	_update_camera()
+	Sound.set_sound_on(GameState.sound_on)
 	_build_ui()
+	# เพลงพื้นหลังวนตั้งแต่เมนูหลัก (บนเว็บเริ่มหลังคลิกครั้งแรก) เสียงลมเฉพาะตอนอยู่ในร้าน
+	Sound.play_music()
+	Sound.stop_ambience()
+	Sound.set_blackout(false)
 	# เปิดเกม: ลองส่งคะแนนที่ค้างในเซฟ (GDD 15.4)
 	ScoreSender.retry_on_start()
 
@@ -63,8 +68,8 @@ func _build_ui() -> void:
 	panel.anchor_bottom = 0.5
 	panel.offset_left = 80
 	panel.offset_right = 500
-	panel.offset_top = -230
-	panel.offset_bottom = 230
+	panel.offset_top = -260
+	panel.offset_bottom = 260
 	root.add_child(panel)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
@@ -96,6 +101,10 @@ func _build_ui() -> void:
 	quit_button.visible = not OS.has_feature("web")
 	quit_button.pressed.connect(func() -> void: get_tree().quit())
 	vbox.add_child(quit_button)
+
+	var sound_button: Button = Sound.make_toggle_button()
+	sound_button.custom_minimum_size = Vector2(0, 48)
+	vbox.add_child(sound_button)
 
 
 func _button(text: String, accent: bool) -> Button:

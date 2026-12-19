@@ -3,12 +3,12 @@ extends CanvasLayer
 ## หน้าต่างหยุดเกม (GDD หัวข้อ 11.4)
 ## ซ้อนทับหน้าต่างอื่นได้ ระหว่างเปิด SceneTree หยุด (ทุกอย่างหยุด) หน้าต่างนี้ทำงานต่อได้เพราะ PROCESS_MODE_ALWAYS
 ## P / Esc / ปุ่มเล่นต่อ = เล่นต่อ / ปุ่มกลับเมนูหลัก ต้องกด 2 ครั้ง (ไม่เซฟกลางวัน)
-## (ปุ่มเสียงเพิ่มในขั้นเสียง)
+## ปุ่ม "เสียง: เปิด / ปิด" (GDD 17.2)
 
 signal closed
 signal main_menu_pressed
 
-const WINDOW_SIZE: Vector2 = Vector2(560, 360)
+const WINDOW_SIZE: Vector2 = Vector2(560, 420)
 const MENU_TEXT: String = "กลับเมนูหลัก"
 const MENU_CONFIRM_TEXT: String = "กดอีกครั้งเพื่อกลับเมนูหลัก"
 
@@ -37,6 +37,10 @@ func _ready() -> void:
 	UIStyle.make_accent(resume)
 	resume.pressed.connect(close)
 	vbox.add_child(resume)
+
+	var sound_button: Button = Sound.make_toggle_button()
+	sound_button.custom_minimum_size = Vector2(0, 52)
+	vbox.add_child(sound_button)
 
 	_menu_button = Button.new()
 	_menu_button.name = "MainMenuButton"

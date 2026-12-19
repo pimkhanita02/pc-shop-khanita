@@ -133,6 +133,7 @@ func _make_row(id: String, part: Dictionary) -> Control:
 
 func _on_buy(id: String) -> void:
 	if GameState.buy_part(id):
+		Sound.play_sfx("buy")
 		_message.add_theme_color_override("font_color", UIStyle.OK_GREEN)
 		_message.text = "ซื้อ %s แล้ว (ในคลัง %d ชิ้น)" % [GameState.parts[id]["name"], GameState.inventory_count(id)]
 	else:

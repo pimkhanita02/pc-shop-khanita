@@ -48,6 +48,7 @@ func _initialize() -> void:
 	test_player_info()
 	test_score_row()
 	test_pending_scores()
+	test_sound()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -1047,6 +1048,75 @@ func test_pending_scores() -> void:
 	again.pending_scores = []
 	again.load_pending_from_save(path)
 	check_eq(again.pending_scores.size(), 0, "อ่านแถวค้างจากเซฟตอนเปิดเกม")
+	gs.delete_save(path)
+	gs.free()
+	loaded.free()
+	again.free()
+
+
+# ---------- เสียง (GDD 17) ----------
+func test_sound() -> void:
+	print("เสียง")
+	var snd: Script = load("res://scripts/sound.gd")
+	# ทุกไฟล์ในตาราง 17.1 โหลดได้ (25 ไฟล์)
+	var paths: Array[String] = [snd.MUSIC_PATH, snd.AMBIENCE_PATH]
+	for n: String in snd.SFX_NAMES:
+		paths.append(snd.sfx_path(n))
+	for i: int in snd.FOOTSTEP_COUNT:
+		paths.append(snd.footstep_path(i))
+	check_eq(paths.size(), 25, "รายการเสียงครบ 25 ไฟล์")
+	var all_ok: bool = true
+	for p: String in paths:
+		if not ResourceLoader.exists(p) or not (load(p) is AudioStream):
+			all_ok = false
+			print("    โหลดไม่ได้: ", p)
+	check(all_ok, "ทุกไฟล์เสียงโหลดได้")
+	check(load(snd.MUSIC_PATH) is AudioStreamOggVorbis, "เพลงเป็น .ogg (ตั้งให้วนได้)")
+
+	var s: Node = snd.new()
+	root.add_child(s)
+	check(AudioServer.get_bus_index("Music") >= 0, "มี bus Music")
+	check(AudioServer.get_bus_index("Ambience") >= 0, "มี bus Ambience")
+	check(AudioServer.get_bus_index("SFX") >= 0, "มี bus SFX")
+	check(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) > AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambience")) - 0.01 \
+		and AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")) > AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")),
+		"เพลงและเสียงลมเบากว่าเอฟเฟกต์")
+	s.play_sfx("ไม่มีเสียงนี้")
+	s.play_sfx("")
+	check(true, "play_sfx ชื่อที่ไม่มีอยู่ไม่ error")
+	check(s._load("res://Game-Asset/Sound/sfx/no_such_file.ogg") == null, "ไฟล์เสียงหาย = เงียบ (null)")
+	s.play_footstep()
+	s.play_music()
+	s.play_ambience()
+	s.set_blackout(true)
+	s.set_blackout(false)
+	var master: int = AudioServer.get_bus_index("Master")
+	s.set_sound_on(false)
+	check(AudioServer.is_bus_mute(master), "ปิดเสียงแล้ว bus Master ถูก mute")
+	s.set_sound_on(true)
+	check(not AudioServer.is_bus_mute(master), "เปิดเสียงแล้ว bus Master ไม่ mute")
+	check_eq(snd.button_text(true), "เสียง: เปิด", "ข้อความปุ่มตอนเปิด")
+	check_eq(snd.button_text(false), "เสียง: ปิด", "ข้อความปุ่มตอนปิด")
+	s.queue_free()
+
+	# ค่าเปิด/ปิดเสียงอยู่ในเซฟ
+	var path: String = "user://test_sound.json"
+	var gs: Node = new_game_state()
+	gs.sound_on = false
+	gs.save_game(path)
+	var loaded: Node = load("res://scripts/game_state.gd").new()
+	loaded.parts = gs.parts
+	loaded.load_game(path)
+	check_eq(loaded.sound_on, false, "ปิดเสียงแล้วค่านี้อยู่ในเซฟ")
+	loaded.sound_on = true
+	loaded.write_settings_to_save(path)
+	var again: Node = load("res://scripts/game_state.gd").new()
+	again.load_settings_from_save(path)
+	check_eq(again.sound_on, true, "กดปุ่มเสียงแล้วเขียนค่าลงเซฟเดิม")
+	gs.new_game()
+	gs.sound_on = false
+	gs.new_game()
+	check_eq(gs.sound_on, false, "เริ่มเกมใหม่ไม่ล้างการตั้งค่าเสียง")
 	gs.delete_save(path)
 	gs.free()
 	loaded.free()

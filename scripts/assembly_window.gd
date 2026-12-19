@@ -144,6 +144,7 @@ func select_slot(category: String) -> void:
 ## ใส่ชิ้นส่วนลงช่อง ("" = เอาออก)
 func put_part(category: String, part_id: String) -> void:
 	if GameState.set_desk_slot(category, part_id):
+		Sound.play_sfx("part_insert")
 		desk_changed.emit()
 	_result.text = ""
 	refresh()
@@ -160,12 +161,14 @@ func clear_desk() -> void:
 func assemble() -> void:
 	var result: Dictionary = GameState.assemble_desk()
 	if bool(result["ok"]):
+		Sound.play_sfx("build_ok")
 		var pc: Dictionary = GameState.pending_pcs.back()
 		_result.add_theme_color_override("font_color", UIStyle.OK_GREEN)
 		_result.text = "ประกอบสำเร็จ!\nได้ %s 1 เครื่อง\nราคากลางวันนี้ %s\nเครื่องไปอยู่ใน \"เครื่องรอวาง\" แล้ว (มี %d เครื่อง)" % [
 			PCBuild.machine_type(pc), TextFormat.money(GameState.fair_price(pc)), GameState.pending_pcs.size()]
 	else:
 		_result.add_theme_color_override("font_color", UIStyle.ERROR_RED)
+		Sound.play_sfx("build_fail")
 		var lines: Array[String] = ["ประกอบไม่ผ่าน (ชิ้นส่วนยังอยู่ แก้แล้วกดใหม่ได้)"]
 		for e: String in result["errors"]:
 			lines.append("• " + e)

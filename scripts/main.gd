@@ -50,6 +50,9 @@ func _ready() -> void:
 	hud.close_shop_pressed.connect(end_day)
 	hud.pause_pressed.connect(open_pause)
 	customers.world = world
+	Sound.set_sound_on(GameState.sound_on)
+	Sound.play_music()
+	Sound.play_ambience()
 	_enter_shop()
 
 
@@ -74,9 +77,12 @@ func _process(delta: float) -> void:
 		var events: Dictionary = GameState.tick_day(delta)
 		if bool(events["warning"]):
 			hud.show_toast(WARNING_TEXT, UIStyle.MONEY, 3.0)
+			Sound.play_sfx("power_warning")
 		if bool(events["day_over"]):
 			end_day()
 	if GameState.is_blackout() != _blackout_shown:
+		# ไฟเพิ่งดับ / ไฟเพิ่งมา (เสียงเฉพาะตอนเปลี่ยนสถานะ)
+		Sound.play_sfx("blackout" if GameState.is_blackout() else "power_on")
 		_apply_blackout(GameState.is_blackout())
 	_refresh_hud()
 	_update_interaction()
@@ -137,7 +143,8 @@ func open_place_window(slot: int) -> void:
 	w.slot = slot
 	w.placed.connect(func(_s: int) -> void:
 		update_shelf_models()
-		update_desk_models())
+		update_desk_models()
+		Sound.play_sfx("place"))
 	open_window(w)
 
 
@@ -175,6 +182,7 @@ func _on_sold(slot: int) -> void:
 	_refresh_phone()
 	var at: Vector3 = world.get_marker("ShelfSlot%d" % (slot + 1)).global_position + Vector3(0, 0.6, 0)
 	world.show_floating_text(at, "+" + TextFormat.money(price))
+	Sound.play_sfx("sell")
 
 
 ## วาดเครื่องบนชั้นตาม GameState
@@ -197,6 +205,7 @@ func open_window(window: CanvasLayer) -> void:
 	current_window = window
 	window.closed.connect(_on_window_closed.bind(window))
 	add_child(window)
+	Sound.play_sfx("ui_open")
 	_refresh_ui_lock()
 
 
@@ -208,6 +217,7 @@ func close_window() -> void:
 func _on_window_closed(window: CanvasLayer) -> void:
 	if window == current_window:
 		current_window = null
+		Sound.play_sfx("ui_close")
 		_refresh_ui_lock()
 
 
@@ -219,6 +229,7 @@ func toggle_phone() -> void:
 		phone = PHONE.instantiate()
 		phone.closed.connect(_on_phone_closed.bind(phone))
 		add_child(phone)
+		Sound.play_sfx("ui_open")
 		_refresh_ui_lock()
 
 
@@ -230,6 +241,7 @@ func close_phone() -> void:
 func _on_phone_closed(p: CanvasLayer) -> void:
 	if p == phone:
 		phone = null
+		Sound.play_sfx("ui_close")
 		_refresh_ui_lock()
 
 
@@ -257,6 +269,7 @@ func set_ui_open(open: bool) -> void:
 func _apply_blackout(on: bool) -> void:
 	_blackout_shown = on
 	world.set_blackout(on)
+	Sound.set_blackout(on)
 	hud.set_blackout(on)
 	if on:
 		# สั่งชิ้นส่วน ประกอบ วางเครื่อง และข้อเสนอ ใช้ไม่ได้: ปิดหน้าต่างเหล่านี้ / ลูกค้าเดินออกทันที
@@ -277,6 +290,7 @@ func end_day() -> void:
 	customers.clear()
 	hud.set_buttons_enabled(false, false)
 	var summary: Dictionary = GameState.end_day()
+	Sound.play_sfx("day_end")
 	# ส่งคะแนนก่อนแสดงหน้าสรุปวัน (GDD 15.3) ส่งเบื้องหลัง ไม่ทำให้เกมค้าง
 	ScoreSender.submit(GameState.score_rows_for(summary))
 	var result: String = String(summary["result"])
@@ -315,6 +329,8 @@ func _on_upgraded(_id: String) -> void:
 func show_game_over(result: String) -> void:
 	var w: CanvasLayer = GAME_OVER_WINDOW.instantiate()
 	w.result = result
+	if result == "win":
+		Sound.play_sfx("win")
 	w.play_again_pressed.connect(play_again)
 	w.main_menu_pressed.connect(go_to_main_menu)
 	add_child(w)

@@ -91,6 +91,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	_walking = dir.length() > 0.05
+	_update_footsteps(delta)
 	if _walking:
 		var target: float = atan2(dir.x, dir.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target, clampf(TURN_SPEED * delta, 0.0, 1.0))
@@ -112,3 +113,17 @@ func _update_animation(delta: float) -> void:
 func _play_anim(anim_name: String) -> void:
 	if _anim != null and _anim.has_animation(anim_name) and _anim.current_animation != anim_name:
 		_anim.play(anim_name, 0.15)
+
+
+## เสียงเดิน: ก้าวแรกทันที แล้วทุก 0.35 วินาทีระหว่างเดิน หยุดเมื่อหยุดเดิน (GDD 17.1)
+var _step_timer: float = 0.0
+
+
+func _update_footsteps(delta: float) -> void:
+	if not _walking or not is_on_floor():
+		_step_timer = 0.0
+		return
+	_step_timer -= delta
+	if _step_timer <= 0.0:
+		Sound.play_footstep()
+		_step_timer = Sound.FOOTSTEP_INTERVAL

@@ -125,6 +125,7 @@ func _on_choice(index: int) -> void:
 	if GameState.quiz.answered:
 		return
 	var correct: bool = GameState.answer_quiz(index)
+	Sound.play_sfx("quiz_correct" if correct else "quiz_wrong")
 	_show_result(index)
 	answered.emit(correct)
 

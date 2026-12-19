@@ -38,6 +38,11 @@ func _ready() -> void:
 	_build_energy()
 	_build_messages()
 	_build_offline()
+	# ปุ่ม "เสียง: เปิด / ปิด" (GDD 17.2)
+	var sound_button: Button = Sound.make_toggle_button()
+	sound_button.custom_minimum_size = Vector2(140, 52)
+	phone_button.get_parent().add_child(sound_button)
+	phone_button.get_parent().move_child(sound_button, 0)
 
 
 ## แถบพลังงานในแถบบน: "พลังงาน 63/100" + แถบสี
