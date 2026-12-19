@@ -37,6 +37,7 @@ func _ready() -> void:
 	pause_button.pressed.connect(func() -> void: pause_pressed.emit())
 	_build_energy()
 	_build_messages()
+	_build_offline()
 
 
 ## แถบพลังงานในแถบบน: "พลังงาน 63/100" + แถบสี
@@ -149,3 +150,19 @@ func _center_top(c: Control, width: float, top: float) -> void:
 	c.offset_top = top
 	c.offset_bottom = top + 40.0
 	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+
+
+## ป้าย "โหมดออฟไลน์" มุมขวาบน เมื่อยังไม่ได้ตั้งค่าส่งคะแนน (GDD 15.1)
+func _build_offline() -> void:
+	var row: HBoxContainer = time_label.get_parent() as HBoxContainer
+	var tag: PanelContainer = PanelContainer.new()
+	tag.name = "OfflineTag"
+	var sb: StyleBoxFlat = UIStyle.box(Color("E8E4EE"), UIStyle.MUTED, 2, 10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	tag.add_theme_stylebox_override("panel", sb)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tag.add_child(UIStyle.label("โหมดออฟไลน์", 18, UIStyle.MUTED, true))
+	row.add_child(tag)
+	row.move_child(tag, row.get_node("Money").get_index())
+	tag.visible = not OnlineConfig.is_online()

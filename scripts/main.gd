@@ -69,6 +69,7 @@ func _enter_shop() -> void:
 
 
 func _process(delta: float) -> void:
+	GameState.add_play_time(delta)
 	if day_running:
 		var events: Dictionary = GameState.tick_day(delta)
 		if bool(events["warning"]):
@@ -276,6 +277,8 @@ func end_day() -> void:
 	customers.clear()
 	hud.set_buttons_enabled(false, false)
 	var summary: Dictionary = GameState.end_day()
+	# ส่งคะแนนก่อนแสดงหน้าสรุปวัน (GDD 15.3) ส่งเบื้องหลัง ไม่ทำให้เกมค้าง
+	ScoreSender.submit(GameState.score_rows_for(summary))
 	var result: String = String(summary["result"])
 	if result != "":
 		# เกมจบแล้ว: ลบเซฟ ปุ่ม "เล่นต่อ" ที่เมนูหลักจะกดไม่ได้

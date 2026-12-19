@@ -45,6 +45,9 @@ func _initialize() -> void:
 	test_save_load()
 	test_goal()
 	test_pause()
+	test_player_info()
+	test_score_row()
+	test_pending_scores()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -901,3 +904,150 @@ func test_pause() -> void:
 	gs.tick_day(1.0)
 	check(gs.time_left < t, "เล่นต่อ เวลาเดินอีกครั้ง")
 	gs.free()
+
+
+# ---------- หน้าลงชื่อผู้เล่น (GDD 15.2) ----------
+func test_player_info() -> void:
+	print("หน้าลงชื่อผู้เล่น")
+	check(PlayerInfo.valid_room("ปวช.3/1"), "ห้อง ปวช.3/1 ใช้ได้")
+	check(PlayerInfo.valid_room("ก"), "ห้อง 1 ตัวใช้ได้")
+	check(PlayerInfo.valid_room("12345678901234567890"), "ห้อง 20 ตัวใช้ได้")
+	check(not PlayerInfo.valid_room("123456789012345678901"), "ห้อง 21 ตัวใช้ไม่ได้")
+	check(not PlayerInfo.valid_room(""), "ห้องว่างใช้ไม่ได้")
+	check(not PlayerInfo.valid_room("   "), "ห้องมีแต่ช่องว่างใช้ไม่ได้")
+	check(PlayerInfo.valid_student_no("1"), "เลขที่ 1 ใช้ได้")
+	check(PlayerInfo.valid_student_no("12"), "เลขที่ 12 ใช้ได้")
+	check(PlayerInfo.valid_student_no("99"), "เลขที่ 99 ใช้ได้")
+	check(not PlayerInfo.valid_student_no("0"), "เลขที่ 0 ใช้ไม่ได้")
+	check(not PlayerInfo.valid_student_no("100"), "เลขที่ 100 ใช้ไม่ได้")
+	check(not PlayerInfo.valid_student_no("-5"), "เลขที่ติดลบใช้ไม่ได้")
+	check(not PlayerInfo.valid_student_no("1a"), "เลขที่มีตัวอักษรใช้ไม่ได้")
+	check(not PlayerInfo.valid_student_no(""), "เลขที่ว่างใช้ไม่ได้")
+	check(PlayerInfo.valid_nickname("ต้น"), "ชื่อเล่น ต้น ใช้ได้")
+	check(PlayerInfo.valid_nickname("ก".repeat(30)), "ชื่อเล่น 30 ตัวใช้ได้")
+	check(not PlayerInfo.valid_nickname("ก".repeat(31)), "ชื่อเล่น 31 ตัวใช้ไม่ได้")
+	check(not PlayerInfo.valid_nickname(""), "ชื่อเล่นว่างใช้ไม่ได้")
+	check(PlayerInfo.is_valid("ปวช.3/1", "12", "ต้น"), "กรอกครบถูกรูปแบบ = กดเริ่มเล่นได้")
+	check(not PlayerInfo.is_valid("ปวช.3/1", "", "ต้น"), "ขาดเลขที่ = กดเริ่มเล่นไม่ได้")
+	check_eq(PlayerInfo.make(" ปวช.3/1 ", "07", " ต้น "), {"room": "ปวช.3/1", "student_no": 7, "nickname": "ต้น"}, "ตัดช่องว่างและแปลงเลขที่")
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 42
+	var a: String = PlayerInfo.new_uuid(rng)
+	var b: String = PlayerInfo.new_uuid(rng)
+	check(PlayerInfo.is_uuid(a), "รหัสรอบเล่นเป็นรูปแบบ UUID")
+	check_eq(a.substr(14, 1), "4", "UUID เวอร์ชัน 4")
+	check(a != b, "รหัสรอบเล่นแต่ละครั้งไม่ซ้ำ")
+	check(not PlayerInfo.is_uuid("abc"), "ข้อความอื่นไม่ใช่ UUID")
+
+	var gs: Node = new_game_state()
+	gs.start_session({"room": "ปวช.3/1", "student_no": 12, "nickname": "ต้น"})
+	check(PlayerInfo.is_uuid(gs.session_id), "เริ่มเล่นแล้วได้รหัสรอบเล่น")
+	check_eq(gs.player["nickname"], "ต้น", "เก็บข้อมูลผู้เล่น")
+	gs.add_play_time(5.0)
+	gs.paused = true
+	gs.add_play_time(100.0)
+	check_eq(gs.play_seconds, 5.0, "หยุดเกมไม่นับเวลาเล่น")
+	gs.free()
+
+
+# ---------- ข้อมูลคะแนน 1 แถว (GDD 15.3) ----------
+func test_score_row() -> void:
+	print("ข้อมูลคะแนน 1 แถว")
+	var gs: Node = new_game_state()
+	gs.start_session({"room": "ปวช.3/1", "student_no": 12, "nickname": "ต้น"})
+	gs.start_new_day()
+	gs.money = 45670
+	gs.pcs_sold = 6
+	gs.profit_total = 15670
+	gs.build_stats = {"builds_ok": 8, "builds_fail": 4, "fail_r1": 1, "fail_r2": 2, "fail_r3": 3, "fail_r4": 4}
+	gs.quiz.quiz_correct = 9
+	gs.quiz.quiz_wrong = 2
+	gs.play_seconds = 321.7
+	var row: Dictionary = ScoreRow.make(gs.score_state())
+	check_eq(row.keys().size(), 20, "มี 20 คอลัมน์")
+	var cols_ok: bool = true
+	for col: String in ScoreRow.COLUMNS:
+		if not row.has(col):
+			cols_ok = false
+	check(cols_ok, "คอลัมน์ครบตามตาราง scores")
+	check(not row.has("id") and not row.has("created_at"), "ไม่ส่ง id และ created_at")
+	check_eq(row["session_id"], gs.session_id, "session_id")
+	check_eq(row["room"], "ปวช.3/1", "room")
+	check_eq(row["student_no"], 12, "student_no")
+	check_eq(row["nickname"], "ต้น", "nickname")
+	check_eq(row["day"], 2, "day")
+	check_eq(row["money"], 45670, "money")
+	check_eq(row["pcs_sold"], 6, "pcs_sold")
+	check_eq(row["profit_total"], 15670, "profit_total")
+	check_eq(row["builds_ok"], 8, "builds_ok")
+	check_eq(row["builds_fail"], 4, "builds_fail")
+	check_eq(row["fail_r1"], 1, "fail_r1")
+	check_eq(row["fail_r2"], 2, "fail_r2")
+	check_eq(row["fail_r3"], 3, "fail_r3")
+	check_eq(row["fail_r4"], 4, "fail_r4")
+	check_eq(row["quiz_correct"], 9, "quiz_correct")
+	check_eq(row["quiz_wrong"], 2, "quiz_wrong")
+	check_eq(row["finished"], false, "finished = false")
+	check_eq(row["won"], false, "won = false")
+	check_eq(row["play_seconds"], 321, "play_seconds เป็นจำนวนเต็ม")
+	check_eq(row["game_version"], "1.0", "game_version")
+	gs.play_seconds = 90000.0
+	check_eq(ScoreRow.make(gs.score_state())["play_seconds"], 86400, "เวลาเล่นเกิน 86,400 ส่ง 86,400")
+
+	# จบวันปกติ = 1 แถว / วันที่จบเกม = 2 แถว day เดียวกัน
+	var rows: Array = gs.score_rows_for(gs.end_day())
+	check_eq(rows.size(), 1, "จบวันปกติส่ง 1 แถว")
+	gs.start_new_day()
+	gs.money = 100000
+	rows = gs.score_rows_for(gs.end_day())
+	check_eq(rows.size(), 2, "วันที่จบเกมส่ง 2 แถว")
+	check_eq([rows[0]["finished"], rows[0]["won"]], [false, false], "แถวแรก = แถวจบวัน")
+	check_eq([rows[1]["finished"], rows[1]["won"]], [true, true], "แถวที่สอง = แถวจบเกม ชนะ")
+	check_eq(rows[0]["day"], rows[1]["day"], "ทั้ง 2 แถวใช้ day เดียวกัน")
+	var g2: Node = new_game_state()
+	g2.day = 10
+	rows = g2.score_rows_for(g2.end_day())
+	check_eq([rows[1]["finished"], rows[1]["won"]], [true, false], "ครบ 10 วันไม่ถึงเป้า: finished true won false")
+	check(OnlineConfig.scores_url().ends_with("/rest/v1/scores"), "ที่อยู่ส่งคะแนน /rest/v1/scores")
+	gs.free()
+	g2.free()
+
+
+# ---------- แถวที่ส่งไม่สำเร็จเก็บในเซฟ (GDD 15.4) ----------
+func test_pending_scores() -> void:
+	print("แถวค้างส่งในเซฟ")
+	var path: String = "user://test_pending.json"
+	var gs: Node = new_game_state()
+	gs.pending_scores = []
+	gs.start_session({"room": "ปวช.3/1", "student_no": 12, "nickname": "ต้น"})
+	gs.play_seconds = 77.0
+	var rows: Array = gs.score_rows_for(gs.end_day())
+	gs.pending_scores.append_array(rows)
+	check(gs.save_game(path), "เซฟพร้อมแถวค้างส่ง")
+	var loaded: Node = load("res://scripts/game_state.gd").new()
+	loaded.parts = gs.parts
+	check(loaded.load_game(path), "โหลดเซฟได้")
+	check_eq(loaded.pending_scores.size(), 1, "แถวค้างส่งกลับมาครบ")
+	check_eq(loaded.pending_scores[0], rows[0], "แถวค้างส่งได้ค่าเดิมทุกคอลัมน์ (ชนิดตรง)")
+	check_eq(typeof(loaded.pending_scores[0]["money"]), TYPE_INT, "ตัวเลขกลับมาเป็นจำนวนเต็ม")
+	check_eq(loaded.player, gs.player, "ข้อมูลผู้เล่นอยู่ในเซฟ (เล่นต่อไม่ต้องลงชื่อใหม่)")
+	check_eq(loaded.session_id, gs.session_id, "รหัสรอบเล่นอยู่ในเซฟ")
+	check_eq(loaded.play_seconds, 77.0, "เวลาเล่นอยู่ในเซฟ")
+
+	# เริ่มเกมใหม่ไม่ล้างแถวค้างส่ง / เขียนเฉพาะแถวค้างส่งลงเซฟเดิม
+	loaded.start_session({"room": "ม.6/2", "student_no": 3, "nickname": "บี"})
+	check_eq(loaded.pending_scores.size(), 1, "เริ่มเกมใหม่ แถวค้างส่งยังอยู่")
+	loaded.pending_scores.clear()
+	loaded.write_pending_to_save(path)
+	var again: Node = load("res://scripts/game_state.gd").new()
+	again.parts = gs.parts
+	again.load_game(path)
+	check_eq(again.pending_scores.size(), 0, "ส่งสำเร็จแล้ว เซฟไม่มีแถวค้าง")
+	check_eq(again.session_id, gs.session_id, "เขียนแถวค้างส่งไม่เปลี่ยนส่วนอื่นของเซฟ")
+	again.pending_scores = []
+	again.load_pending_from_save(path)
+	check_eq(again.pending_scores.size(), 0, "อ่านแถวค้างจากเซฟตอนเปิดเกม")
+	gs.delete_save(path)
+	gs.free()
+	loaded.free()
+	again.free()

@@ -17,6 +17,7 @@ var summary: Dictionary = {}
 
 var _grid: GridContainer
 var _upgrade_list: VBoxContainer
+var _score_label: Label
 
 
 func _ready() -> void:
@@ -50,6 +51,13 @@ func _ready() -> void:
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left.add_child(note)
+	# สถานะการส่งคะแนน (GDD 15.4)
+	_score_label = UIStyle.label("", 17, UIStyle.MUTED, true)
+	_score_label.name = "ScoreStatus"
+	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(_score_label)
+	ScoreSender.status_changed.connect(_on_score_status)
+	_on_score_status(ScoreSender.status)
 
 	if not game_over:
 		var right: VBoxContainer = VBoxContainer.new()
@@ -156,3 +164,9 @@ func close() -> void:
 func _on_next() -> void:
 	next_day_pressed.emit()
 	close()
+
+
+func _on_score_status(s: String) -> void:
+	_score_label.text = ScoreSender.status_text(s)
+	var colors: Dictionary = {"sent": UIStyle.OK_GREEN, "failed": UIStyle.ERROR_RED}
+	_score_label.add_theme_color_override("font_color", colors.get(s, UIStyle.MUTED))

@@ -11,6 +11,7 @@ const DAY_SECONDS: float = 240.0
 const GOAL_MONEY: int = 100000
 const BLACKOUT_MESSAGE: String = "ไฟดับ ใช้งานไม่ได้"
 const SAVE_PATH: String = "user://save.json"
+const GAME_VERSION: String = "1.0"
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -48,6 +49,14 @@ var max_money: int = START_MONEY
 var paused: bool = false
 ## ข้อมูลหน้าสรุปวันล่าสุด (อัปเดตเมื่อซื้ออัปเกรด)
 var last_summary: Dictionary = {}
+## ผู้เล่น (GDD 15.2): {"room", "student_no", "nickname"}
+var player: Dictionary = {}
+## รหัสรอบเล่น (UUID) สร้างตอนกด "เริ่มเล่น"
+var session_id: String = ""
+## เวลาเล่นจริงรวม (วินาที) ไม่นับตอนหยุดเกม
+var play_seconds: float = 0.0
+## แถวคะแนนที่ยังส่งไม่สำเร็จ (GDD 15.4) เก็บในเซฟ ไม่ถูกล้างเมื่อเริ่มเกมใหม่
+var pending_scores: Array = []
 
 
 func _ready() -> void:
@@ -79,6 +88,50 @@ func new_game() -> void:
 	max_money = START_MONEY
 	paused = false
 	last_summary = {}
+	player = {}
+	session_id = ""
+	play_seconds = 0.0
+	# pending_scores ไม่ล้าง: แถวที่ยังส่งไม่ได้ของรอบก่อนยังต้องส่งต่อ
+
+
+## เริ่มเกมใหม่จากหน้าลงชื่อ: เก็บข้อมูลผู้เล่น สร้างรหัสรอบเล่น เริ่มนับเวลาเล่น
+func start_session(info: Dictionary) -> void:
+	new_game()
+	player = info.duplicate()
+	session_id = PlayerInfo.new_uuid(rng)
+	play_seconds = 0.0
+
+
+## นับเวลาเล่นจริง (ไม่นับตอนหยุดเกม)
+func add_play_time(delta: float) -> void:
+	if not paused:
+		play_seconds += delta
+
+
+## สถานะเกมที่ใช้สร้างแถวคะแนน (ส่งให้ ScoreRow)
+func score_state() -> Dictionary:
+	return {
+		"session_id": session_id,
+		"player": player,
+		"day": day,
+		"money": money,
+		"pcs_sold": pcs_sold,
+		"profit_total": profit_total,
+		"build_stats": build_stats,
+		"quiz_correct": quiz.quiz_correct,
+		"quiz_wrong": quiz.quiz_wrong,
+		"play_seconds": int(play_seconds),
+		"game_version": GAME_VERSION,
+	}
+
+
+## แถวคะแนนที่ต้องส่งตอนจบวัน (GDD 15.3): แถวจบวันเสมอ ถ้าเกมจบเพิ่มแถวจบเกมอีก 1 แถว (day เดียวกัน)
+func score_rows_for(summary: Dictionary) -> Array:
+	var rows: Array = [ScoreRow.make(score_state(), false, false)]
+	var result: String = String(summary.get("result", ""))
+	if result != "":
+		rows.append(ScoreRow.make(score_state(), true, result == "win"))
+	return rows
 
 
 static func _new_today() -> Dictionary:
@@ -177,6 +230,10 @@ func to_save_dict() -> Dictionary:
 			"quiz_correct": quiz.quiz_correct,
 			"quiz_wrong": quiz.quiz_wrong,
 		},
+		"player": player.duplicate(),
+		"session_id": session_id,
+		"play_seconds": play_seconds,
+		"pending_scores": pending_scores.duplicate(true),
 	}
 
 
@@ -227,7 +284,49 @@ func apply_save_dict(d: Dictionary) -> bool:
 		quiz.answered = bool(q.get("answered", false))
 	quiz.quiz_correct = int(q.get("quiz_correct", 0))
 	quiz.quiz_wrong = int(q.get("quiz_wrong", 0))
+	var pl: Dictionary = d.get("player", {})
+	player = {} if pl.is_empty() else {
+		"room": String(pl.get("room", "")),
+		"student_no": int(pl.get("student_no", 0)),
+		"nickname": String(pl.get("nickname", "")),
+	}
+	session_id = String(d.get("session_id", ""))
+	play_seconds = maxf(float(d.get("play_seconds", 0.0)), 0.0)
+	pending_scores = _rows_from(d.get("pending_scores", []))
 	return true
+
+
+static func _rows_from(value: Variant) -> Array:
+	var rows: Array = []
+	if value is Array:
+		for r: Variant in value:
+			if r is Dictionary:
+				rows.append(ScoreRow.normalize(r))
+	return rows
+
+
+## ตอนเปิดเกม: อ่านเฉพาะแถวคะแนนที่ค้างส่งจากเซฟ (เพื่อลองส่งใหม่)
+func load_pending_from_save(path: String = SAVE_PATH) -> void:
+	if not has_save(path):
+		return
+	var d: Dictionary = SaveData.from_json(FileAccess.get_file_as_string(path))
+	for row: Variant in _rows_from(d.get("pending_scores", [])):
+		if not pending_scores.has(row):
+			pending_scores.append(row)
+
+
+## เขียนเฉพาะรายการแถวค้างส่งลงไฟล์เซฟเดิม (ไม่เซฟความคืบหน้ากลางวัน ตาม GDD 11.4)
+func write_pending_to_save(path: String = SAVE_PATH) -> void:
+	if not has_save(path):
+		return
+	var d: Dictionary = SaveData.from_json(FileAccess.get_file_as_string(path))
+	if d.is_empty():
+		return
+	d["pending_scores"] = pending_scores.duplicate(true)
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(SaveData.to_json(d))
+		file.close()
 
 
 func save_game(path: String = SAVE_PATH) -> bool:

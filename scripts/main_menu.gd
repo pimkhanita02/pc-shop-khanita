@@ -5,6 +5,7 @@ extends Node3D
 ## ปุ่ม เริ่มใหม่ / เล่นต่อ (มีเซฟจึงกดได้) / ออก (ซ่อนบนเว็บ)
 
 const GAME_SCENE: String = "res://scenes/main.tscn"
+const SIGNIN_WINDOW: PackedScene = preload("res://scenes/ui/signin_window.tscn")
 ## กล้องหมุนเป็นวงรีในห้อง (ห้องกว้าง 12 x 8 เมตร) ครบรอบใน 60 วินาที
 const ORBIT_RADIUS: Vector2 = Vector2(4.2, 2.6)
 const ORBIT_HEIGHT: float = 3.0
@@ -15,6 +16,8 @@ var _angle: float = 0.6
 var start_button: Button
 var continue_button: Button
 var quit_button: Button
+## หน้าลงชื่อผู้เล่น (null = ไม่ได้เปิด)
+var signin: CanvasLayer = null
 
 @onready var world: Node3D = $ShopWorld
 @onready var camera: Camera3D = $OrbitCamera
@@ -27,6 +30,8 @@ func _ready() -> void:
 	camera.make_current()
 	_update_camera()
 	_build_ui()
+	# เปิดเกม: ลองส่งคะแนนที่ค้างในเซฟ (GDD 15.4)
+	ScoreSender.retry_on_start()
 
 
 func _process(delta: float) -> void:
@@ -77,7 +82,7 @@ func _build_ui() -> void:
 
 	start_button = _button("เริ่มใหม่", true)
 	start_button.name = "StartButton"
-	start_button.pressed.connect(start_new_game)
+	start_button.pressed.connect(open_signin)
 	vbox.add_child(start_button)
 
 	continue_button = _button("เล่นต่อ", false)
@@ -104,9 +109,25 @@ func _button(text: String, accent: bool) -> Button:
 	return b
 
 
-## เริ่มใหม่: เกมใหม่วันที่ 1 แล้วเข้าร้าน (หน้าลงชื่อผู้เล่นเพิ่มในขั้น 7)
-func start_new_game() -> void:
-	GameState.new_game()
+## เริ่มใหม่: เปิดหน้าลงชื่อผู้เล่นก่อนเข้าร้าน (GDD 15.2)
+func open_signin() -> void:
+	if signin != null:
+		return
+	signin = SIGNIN_WINDOW.instantiate()
+	signin.confirmed.connect(start_new_game)
+	signin.closed.connect(func() -> void: signin = null)
+	add_child(signin)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and signin != null:
+		get_viewport().set_input_as_handled()
+		signin.close()
+
+
+## กด "เริ่มเล่น": เกมใหม่วันที่ 1 พร้อมข้อมูลผู้เล่นและรหัสรอบเล่น แล้วเข้าร้าน
+func start_new_game(info: Dictionary) -> void:
+	GameState.start_session(info)
 	GameState.save_game()
 	get_tree().change_scene_to_file(GAME_SCENE)
 
@@ -117,3 +138,17 @@ func continue_game() -> void:
 		get_tree().change_scene_to_file(GAME_SCENE)
 	else:
 		continue_button.disabled = true
+
+
+# ---------- ฟังก์ชันจัดสถานะสำหรับถ่ายภาพ (tools/capture.gd) ----------
+
+## เปิดหน้าลงชื่อ กรอกห้องและเลขที่ถูก แต่เลขที่ผิดรูปแบบ (เห็นคำอธิบายสีแดงและปุ่มกดไม่ได้)
+func debug_signin_invalid() -> void:
+	open_signin()
+	signin.fill("ปวช.3/1", "0", "ต้น")
+
+
+## เปิดหน้าลงชื่อ กรอกครบถูกรูปแบบ (ปุ่ม "เริ่มเล่น" กดได้)
+func debug_signin() -> void:
+	open_signin()
+	signin.fill("ปวช.3/1", "12", "ต้น")
