@@ -61,6 +61,16 @@ static func tech_info(part: Dictionary) -> String:
 	return "-"
 
 
+## สเปกย่อของเครื่อง เช่น "CPU A3, RAM DDR4 16GB, SSD 512GB, PSU 450W"
+static func short_spec(build: Dictionary, parts: Dictionary) -> String:
+	var names: Array[String] = []
+	for cat: String in ["cpu", "ram", "gpu", "storage", "psu"]:
+		var part: Dictionary = get_part(build, cat, parts)
+		if not part.is_empty():
+			names.append(String(part["name"]))
+	return ", ".join(names)
+
+
 ## ไฟที่เครื่องใช้จริง = W ของ CPU + W ของการ์ดจอ + 100
 static func used_watts(build: Dictionary, parts: Dictionary) -> int:
 	var cpu: Dictionary = get_part(build, "cpu", parts)

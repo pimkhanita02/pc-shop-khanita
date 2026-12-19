@@ -36,6 +36,8 @@ func _initialize() -> void:
 	test_buying()
 	test_desk_assembly()
 	test_tech_info()
+	test_shelf_and_sell()
+	test_customer_flow()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -534,3 +536,78 @@ func test_tech_info() -> void:
 	check_eq(PCBuild.tech_info(parts["gpu_g1"]), "75W", "การ์ดจอ")
 	check_eq(PCBuild.tech_info(parts["psu_750"]), "จ่ายไฟ 750W", "PSU")
 	check_eq(PCBuild.tech_info(parts["ssd_512"]), "-", "SSD ไม่มีข้อมูลเทคนิค")
+
+
+# ---------- ชั้นวางและการขาย ----------
+func test_shelf_and_sell() -> void:
+	print("ชั้นวางและการขาย")
+	var gs: Node = new_game_state()
+	gs.pending_pcs.append(BASIC.duplicate())
+	gs.pending_pcs.append(with_part(BASIC, "gpu", "gpu_g1"))
+	check(not gs.place_pc(0, 2), "ช่องที่ 3 ยังไม่ปลดล็อก วางไม่ได้")
+	check(gs.place_pc(0, 0), "วางเครื่องบนช่องที่ 1")
+	check_eq(gs.pending_pcs.size(), 1, "เครื่องรอวางเหลือ 1")
+	check(not gs.place_pc(0, 0), "ช่องที่มีเครื่องแล้ววางซ้ำไม่ได้")
+	check_eq(gs.occupied_shelf_slots(), [0], "ช่องที่มีเครื่อง = [0]")
+	gs.upgrades["shelf_extra"] = 1
+	check(gs.place_pc(0, 2), "อัปเกรดแล้ววางช่องที่ 3 ได้")
+	check_eq(gs.pending_pcs.size(), 0, "เครื่องรอวางหมด")
+
+	var offer: int = Customer.make_offer("student", false, gs.fair_price(gs.shelves[0]), gs.rng)
+	var before: int = gs.money
+	check(gs.sell_pc(0, offer), "ขายเครื่องช่องที่ 1")
+	check_eq(gs.money, before + offer, "เงินเพิ่มตามข้อเสนอ")
+	check(gs.shelves[0] == null, "ขายแล้วชั้นว่าง")
+	check_eq(gs.pcs_sold, 1, "นับเครื่องที่ขาย +1")
+	check(not gs.sell_pc(0, offer), "ชั้นว่างขายซ้ำไม่ได้")
+	check_eq(gs.money, before + offer, "ขายซ้ำไม่ได้ เงินไม่เพิ่ม")
+	check_eq(PCBuild.short_spec(BASIC, parts), "CPU A3, RAM DDR4 16GB, SSD 512GB, PSU 450W", "สเปกย่อ")
+	gs.free()
+
+
+# ---------- จังหวะลูกค้า ----------
+func test_customer_flow() -> void:
+	print("จังหวะลูกค้า")
+	var f: CustomerFlow = CustomerFlow.new()
+	var spawned: int = 0
+	for i: int in 6000:
+		if f.tick_spawn(1.0 / 60.0, 0, false):
+			spawned += 1
+	check_eq(spawned, 0, "ไม่มีเครื่องบนชั้น 100 วินาที ไม่มีลูกค้ามา")
+
+	var t: float = 0.0
+	while not f.tick_spawn(0.1, 1, false) and t < 100.0:
+		t += 0.1
+	check(absf(t + 0.1 - 6.0) < 0.15, "มีเครื่องบนชั้น ลูกค้ามาใน 6 วินาที")
+	check(f.present, "มีลูกค้าในร้าน")
+	spawned = 0
+	for i: int in 600:
+		if f.tick_spawn(0.1, 2, false):
+			spawned += 1
+	check_eq(spawned, 0, "มีลูกค้าอยู่แล้ว คนต่อไปไม่มา (ทีละคน)")
+
+	# รอ 20 วินาที และหยุดนับตอนเปิดหน้าต่างข้อเสนอ
+	f.start_waiting()
+	check(not f.tick_wait(19.0), "รอ 19 วินาทียังไม่หมดเวลา")
+	f.set_talking(true)
+	check(not f.tick_wait(30.0), "เปิดหน้าต่างข้อเสนอ เวลารอหยุดนับ")
+	f.set_talking(false)
+	check(f.tick_wait(1.0), "ครบ 20 วินาที ลูกค้าเดินกลับ")
+	f.customer_left()
+	check(not f.present, "ลูกค้าออกจากร้านแล้ว")
+
+	# นับใหม่หลังคนก่อนออก และป้ายร้าน = 3 วินาที
+	t = 0.0
+	while not f.tick_spawn(0.1, 1, true) and t < 100.0:
+		t += 0.1
+	check(absf(t + 0.1 - 3.0) < 0.15, "มีป้ายร้าน ลูกค้ามาใน 3 วินาที")
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 5
+	var ok: bool = true
+	for i: int in 200:
+		var s: int = CustomerFlow.pick_shelf([1, 3], rng)
+		if s != 1 and s != 3:
+			ok = false
+	check(ok, "ลูกค้าเลือกเฉพาะช่องที่มีเครื่อง")
+	check_eq(CustomerFlow.pick_shelf([], rng), -1, "ไม่มีเครื่องบนชั้น = -1")

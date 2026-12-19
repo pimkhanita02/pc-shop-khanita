@@ -15,6 +15,8 @@ const GROUP: String = "interactable"
 @export var prompt_text: String = ""
 ## ระยะใช้งาน (เมตร) วัดบนพื้นราบ: 1.5 ทั่วไป, 2 สำหรับลูกค้า
 @export var radius: float = 1.5
+## เลขช่อง (ใช้กับชั้นวาง 0–3) -1 = ไม่ใช้
+@export var slot: int = -1
 ## ปิดชั่วคราวได้ (เช่น ชั้นวางที่ยังไม่ปลดล็อก)
 @export var enabled: bool = true
 

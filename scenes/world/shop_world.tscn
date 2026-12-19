@@ -141,6 +141,12 @@ shape = SubResource("Shape_shelf")
 [node name="ShelfSlot1" type="Marker3D" parent="Shelf1"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 
+[node name="Interact" type="Node3D" parent="Shelf1"]
+script = ExtResource("8_interact")
+action_id = "shelf"
+prompt_text = "กด E เพื่อวางเครื่อง"
+slot = 0
+
 [node name="Shelf2" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.5)
 
@@ -156,6 +162,12 @@ shape = SubResource("Shape_shelf")
 
 [node name="ShelfSlot2" type="Marker3D" parent="Shelf2"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="Interact" type="Node3D" parent="Shelf2"]
+script = ExtResource("8_interact")
+action_id = "shelf"
+prompt_text = "กด E เพื่อวางเครื่อง"
+slot = 1
 
 [node name="Shelf3" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, -3.5)
@@ -173,6 +185,12 @@ shape = SubResource("Shape_shelf")
 [node name="ShelfSlot3" type="Marker3D" parent="Shelf3"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 
+[node name="Interact" type="Node3D" parent="Shelf3"]
+script = ExtResource("8_interact")
+action_id = "shelf"
+prompt_text = "กด E เพื่อวางเครื่อง"
+slot = 2
+
 [node name="Shelf4" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -3.5)
 
@@ -188,6 +206,12 @@ shape = SubResource("Shape_shelf")
 
 [node name="ShelfSlot4" type="Marker3D" parent="Shelf4"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="Interact" type="Node3D" parent="Shelf4"]
+script = ExtResource("8_interact")
+action_id = "shelf"
+prompt_text = "กด E เพื่อวางเครื่อง"
+slot = 3
 
 [node name="CustomerStand1" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, -2.3)

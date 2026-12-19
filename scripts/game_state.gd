@@ -30,6 +30,8 @@ var quiz: Quiz = Quiz.new()
 var build_stats: Dictionary = PCBuild.new_stats()
 ## ชิ้นส่วนที่ใส่ไว้บนโต๊ะประกอบ: หมวด -> id (ยังอยู่ในคลังจนกว่าจะประกอบผ่าน)
 var desk_build: Dictionary = {}
+## เครื่องที่ขายได้รวมทุกวัน
+var pcs_sold: int = 0
 
 
 func _ready() -> void:
@@ -54,6 +56,7 @@ func new_game() -> void:
 	quiz.shuffle(rng)
 	build_stats = PCBuild.new_stats()
 	desk_build = {}
+	pcs_sold = 0
 
 
 ## จำนวนช่องชั้นวางที่ใช้ได้ (2 + อัปเกรด)
@@ -120,6 +123,39 @@ func assemble_desk() -> Dictionary:
 	if bool(result["ok"]):
 		desk_build = {}
 	return result
+
+
+## ช่องชั้นวางที่มีเครื่อง (เฉพาะช่องที่ปลดล็อกแล้ว) เลขช่องเริ่มที่ 0
+func occupied_shelf_slots() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in shelf_count():
+		if shelves[i] != null:
+			out.append(i)
+	return out
+
+
+## ช่องนี้วางเครื่องได้ไหม (ปลดล็อกแล้ว และว่าง)
+func is_shelf_free(slot: int) -> bool:
+	return slot >= 0 and slot < shelf_count() and shelves[slot] == null
+
+
+## วางเครื่องรอวางลำดับที่ pending_index ลงช่อง slot คืน true ถ้าสำเร็จ
+func place_pc(pending_index: int, slot: int) -> bool:
+	if not is_shelf_free(slot) or pending_index < 0 or pending_index >= pending_pcs.size():
+		return false
+	shelves[slot] = pending_pcs[pending_index]
+	pending_pcs.remove_at(pending_index)
+	return true
+
+
+## ขายเครื่องบนช่อง slot ในราคา price: เงินเพิ่ม ชั้นว่าง นับเครื่องที่ขาย
+func sell_pc(slot: int, price: int) -> bool:
+	if slot < 0 or slot >= shelves.size() or shelves[slot] == null:
+		return false
+	money += price
+	shelves[slot] = null
+	pcs_sold += 1
+	return true
 
 
 ## ตรวจเครื่องตามกฎ R1–R4 และนับสถิติทุกครั้งที่กดประกอบ

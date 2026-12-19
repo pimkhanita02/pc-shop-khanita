@@ -10,6 +10,8 @@ const DAY_SECONDS: float = 240.0
 
 const ORDER_WINDOW: PackedScene = preload("res://scenes/ui/order_window.tscn")
 const ASSEMBLY_WINDOW: PackedScene = preload("res://scenes/ui/assembly_window.tscn")
+const PLACE_WINDOW: PackedScene = preload("res://scenes/ui/place_window.tscn")
+const OFFER_WINDOW: PackedScene = preload("res://scenes/ui/offer_window.tscn")
 
 ## มีหน้าต่าง 2 มิติเปิดอยู่ไหม (ระหว่างเปิด ผู้เล่นหยุดเดินและกล้องหยุดหมุน)
 var ui_open: bool = false
@@ -20,6 +22,7 @@ var _current: Interactable = null
 @onready var world: Node3D = $ShopWorld
 @onready var player: CharacterBody3D = $Player
 @onready var hud: CanvasLayer = $HUD
+@onready var customers: Node = $CustomerManager
 
 
 func _ready() -> void:
@@ -31,7 +34,9 @@ func _ready() -> void:
 	hud.set_money(GameState.money)
 	hud.set_buttons_enabled(false, false)
 	interacted.connect(_on_interacted)
+	customers.world = world
 	update_desk_models()
+	update_shelf_models()
 
 
 func _process(_delta: float) -> void:
@@ -53,7 +58,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		interacted.emit(_current.action_id, _current)
 
 
-func _on_interacted(action_id: String, _source: Interactable) -> void:
+func _on_interacted(action_id: String, source: Interactable) -> void:
 	match action_id:
 		"order":
 			open_window(ORDER_WINDOW.instantiate())
@@ -61,6 +66,52 @@ func _on_interacted(action_id: String, _source: Interactable) -> void:
 			var w: CanvasLayer = ASSEMBLY_WINDOW.instantiate()
 			w.desk_changed.connect(update_desk_models)
 			open_window(w)
+		"shelf":
+			open_place_window(source.slot)
+		"customer":
+			open_offer_window()
+
+
+## หน้าต่างวางเครื่องของช่อง slot (0–3)
+func open_place_window(slot: int) -> void:
+	var w: CanvasLayer = PLACE_WINDOW.instantiate()
+	w.slot = slot
+	w.placed.connect(func(_s: int) -> void:
+		update_shelf_models()
+		update_desk_models())
+	open_window(w)
+
+
+## หน้าต่างข้อเสนอของลูกค้าที่ยืนรออยู่ (เวลารอหยุดนับระหว่างเปิด)
+func open_offer_window() -> void:
+	var npc: CustomerNPC = customers.npc
+	if npc == null or npc.state != CustomerNPC.State.WAITING:
+		return
+	var w: CanvasLayer = OFFER_WINDOW.instantiate()
+	w.customer_type = npc.customer_type
+	w.pc = GameState.shelves[npc.shelf_slot]
+	w.offer = npc.offer
+	w.shelf_slot = npc.shelf_slot
+	w.sold.connect(_on_sold.bind(npc.shelf_slot))
+	w.declined.connect(customers.decline)
+	w.closed.connect(customers.set_talking.bind(false))
+	customers.set_talking(true)
+	open_window(w)
+
+
+## ขายได้: เงินเพิ่ม เครื่องหายจากชั้นทั้งชุด ตัวเลข "+เงิน" ลอยขึ้นแล้วจางหาย
+func _on_sold(slot: int) -> void:
+	var price: int = customers.sell()
+	if price <= 0:
+		return
+	update_shelf_models()
+	var at: Vector3 = world.get_marker("ShelfSlot%d" % (slot + 1)).global_position + Vector3(0, 0.6, 0)
+	world.show_floating_text(at, "+" + TextFormat.money(price))
+
+
+## วาดเครื่องบนชั้นตาม GameState
+func update_shelf_models() -> void:
+	world.update_shelves(GameState.shelves, GameState.shelf_count())
 
 
 ## เปิดหน้าต่าง 2 มิติ (ทีละบาน)
@@ -167,7 +218,9 @@ func debug_desk_parts() -> void:
 	for id: String in ["case_std", "mb_a4", "cpu_a3", "ram_d4_16", "gpu_g1", "ssd_512", "psu_450"]:
 		GameState.buy_part(id)
 		GameState.set_desk_slot(String(GameState.parts[id]["category"]), id)
+	customers.world = world
 	update_desk_models()
+	update_shelf_models()
 	player.spring_arm.spring_length = 2.5
 
 
@@ -178,3 +231,27 @@ func _debug_fill_desk(build: Dictionary) -> void:
 	_on_interacted("assembly", null)
 	for cat: String in build:
 		current_window.put_part(cat, String(build[cat]))
+
+
+## วางเครื่องพื้นฐานบนชั้นที่ 1 แล้วให้ลูกค้ายืนรอหน้าชั้นพร้อม "!" ผู้เล่นยืนใกล้ ๆ
+func debug_customer_waiting() -> void:
+	GameState.shelves[0] = {"case": "case_std", "mainboard": "mb_a4", "cpu": "cpu_a3",
+		"ram": "ram_d4_16", "storage": "ssd_512", "psu": "psu_450"}
+	GameState.shelves[1] = {"case": "case_std", "mainboard": "mb_b4", "cpu": "cpu_b3",
+		"ram": "ram_d4_16", "gpu": "gpu_g1", "storage": "ssd_1t", "psu": "psu_450"}
+	update_shelf_models()
+	var npc: CustomerNPC = customers.spawn_customer()
+	if npc == null:
+		return
+	npc.warp_to_stand()
+	var stand: Marker3D = world.get_marker("CustomerStand%d" % (npc.shelf_slot + 1))
+	# ผู้เล่นยืนข้างลูกค้า (ห่างไม่เกิน 2 เมตร) กล้องมองไปทางชั้นวาง เห็นลูกค้าชัด
+	player.global_position = stand.global_position + Vector3(1.2, 0, 0.8)
+	player.face_direction(Vector3(-1.2, 0, -0.8))
+	player.camera_pivot.rotation.y = 0.0
+
+
+## เหมือน debug_customer_waiting แล้วเปิดหน้าต่างข้อเสนอ
+func debug_offer() -> void:
+	debug_customer_waiting()
+	open_offer_window()

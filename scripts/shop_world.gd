@@ -125,3 +125,74 @@ func spawn_model(relative_path: String, label_text: String) -> Node3D:
 	l.position.y = 0.25
 	root.add_child(l)
 	return root
+
+
+# ---------- เครื่องบนชั้นวาง (GDD หัวข้อ 13.1.1 นับจาก ShelfSlotN) ----------
+
+## ตำแหน่งของชุดเครื่องบนชั้น นับจาก ShelfSlotN (ค่าตามตาราง GDD 13.1.1)
+const SHELF_OFFSETS: Dictionary = {
+	"pc": Vector3(-0.4, 0, 0),
+	"monitor": Vector3(0.15, 0, -0.1),
+	"keyboard": Vector3(0.15, 0, 0.12),
+	"mouse": Vector3(0.45, 0, 0.12),
+}
+const PERIPHERAL_MODELS: Dictionary = {
+	"monitor": "peripherals/monitor.glb",
+	"keyboard": "peripherals/keyboard.glb",
+	"mouse": "peripherals/mouse.glb",
+}
+
+
+## วาดเครื่องบนชั้นตาม GameState.shelves (Array 4 ช่อง: เครื่อง หรือ null)
+## ช่องที่มีเครื่อง = ปิดจุด "กด E เพื่อวางเครื่อง" ของช่องนั้น
+func update_shelves(shelves: Array, count: int) -> void:
+	for i: int in MAX_SHELVES:
+		var slot_marker: Marker3D = get_marker("ShelfSlot%d" % (i + 1))
+		var shelf: Marker3D = get_marker("Shelf%d" % (i + 1))
+		if slot_marker == null or shelf == null:
+			continue
+		var old: Node = slot_marker.get_node_or_null("ShelfItems")
+		if old != null:
+			slot_marker.remove_child(old)
+			old.queue_free()
+		var pc: Variant = shelves[i] if i < shelves.size() else null
+		var interact: Interactable = shelf.get_node_or_null("Interact") as Interactable
+		if interact != null:
+			interact.enabled = i < count and pc == null
+		if pc == null:
+			continue
+		var holder: Node3D = Node3D.new()
+		holder.name = "ShelfItems"
+		slot_marker.add_child(holder)
+		var build: Dictionary = pc
+		var pc_model: Node3D = spawn_model(PC_GAMING_MODEL if PCBuild.is_gaming(build) else PC_OFFICE_MODEL, PCBuild.machine_type(build))
+		pc_model.name = "PC"
+		pc_model.position = SHELF_OFFSETS["pc"]
+		holder.add_child(pc_model)
+		for key: String in PERIPHERAL_MODELS:
+			var m: Node3D = spawn_model(String(PERIPHERAL_MODELS[key]), key)
+			m.name = key
+			m.position = SHELF_OFFSETS[key]
+			holder.add_child(m)
+
+
+## ตัวหนังสือลอยขึ้นแล้วจางหาย เช่น "+13,000 บาท" ตอนขายได้
+func show_floating_text(at: Vector3, text: String, color: Color = Color("2E9A6E")) -> void:
+	var l: Label3D = Label3D.new()
+	l.text = text
+	l.font = load("res://Game-Asset/Font/Sarabun-Bold.ttf") as Font
+	l.font_size = 72
+	l.outline_size = 14
+	l.outline_modulate = Color("FFF6E8")
+	l.modulate = color
+	l.pixel_size = 0.004
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	add_child(l)
+	l.global_position = at
+	var tw: Tween = l.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "global_position", at + Vector3(0, 1.0, 0), 1.6)
+	tw.tween_property(l, "modulate:a", 0.0, 1.2).set_delay(0.4)
+	tw.tween_property(l, "outline_modulate:a", 0.0, 1.2).set_delay(0.4)
+	tw.chain().tween_callback(l.queue_free)
