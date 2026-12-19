@@ -472,7 +472,8 @@ func debug_phone_after_3_days() -> void:
 	for i: int in 3:
 		end_day()
 		summary_window.close()
-		start_new_day()
+		GameState.start_new_day()  # ไม่เรียก start_new_day() เพื่อไม่ให้ทับเซฟจริงของผู้เล่น
+		_enter_shop()
 	toggle_phone()
 
 
@@ -548,3 +549,21 @@ func debug_view_sign() -> void:
 	player.global_position = sign_pos + Vector3(-2.5, -sign_pos.y, -4.0)
 	player.face_direction(Vector3(1, 0, 1.6))
 	player.camera_pivot.rotation.y = atan2(-1.0, -1.6)
+
+
+## มีเครื่องรอวาง 2 เครื่อง แล้วเปิดหน้าต่างวางเครื่องของชั้นที่ 1
+func debug_place() -> void:
+	GameState.pending_pcs.append({"case": "case_std", "mainboard": "mb_a4", "cpu": "cpu_a3",
+		"ram": "ram_d4_16", "storage": "ssd_512", "psu": "psu_450"})
+	GameState.pending_pcs.append({"case": "case_std", "mainboard": "mb_b4", "cpu": "cpu_b3",
+		"ram": "ram_d4_16", "gpu": "gpu_g1", "storage": "ssd_1t", "psu": "psu_450"})
+	open_place_window(0)
+
+
+## หน้าจบเกมแบบชนะ (ไม่ลบเซฟจริง: เรียกหน้าจบเกมตรง ๆ)
+func debug_game_over() -> void:
+	GameState.money = 104500
+	GameState.max_money = 104500
+	GameState.pcs_sold = 9
+	GameState.day = 7
+	show_game_over("win")

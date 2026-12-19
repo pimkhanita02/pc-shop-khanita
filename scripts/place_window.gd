@@ -7,7 +7,7 @@ signal closed
 ## วางเครื่องแล้ว (ให้ฉากวาดเครื่องบนชั้นใหม่)
 signal placed(slot: int)
 
-const WINDOW_SIZE: Vector2 = Vector2(720, 500)
+const WINDOW_SIZE: Vector2 = Vector2(800, 500)
 
 ## ช่องชั้นวางที่จะวาง (0–3)
 var slot: int = 0

@@ -7,7 +7,7 @@ signal closed
 signal play_again_pressed
 signal main_menu_pressed
 
-const WINDOW_SIZE: Vector2 = Vector2(680, 520)
+const WINDOW_SIZE: Vector2 = Vector2(680, 460)
 
 ## "win" หรือ "time_up" (จาก GameState.end_day())
 var result: String = "win"
