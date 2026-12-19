@@ -45,6 +45,22 @@ static func get_part(build: Dictionary, category: String, parts: Dictionary) -> 
 	return parts[id]
 
 
+## ข้อมูลเทคนิคตามตาราง GDD หัวข้อ 3 เช่น "Socket A, DDR4" "Socket A, 65W" "จ่ายไฟ 450W" ไม่มี = "-"
+static func tech_info(part: Dictionary) -> String:
+	match String(part.get("category", "")):
+		"mainboard":
+			return "Socket %s, %s" % [part["socket"], part["ram_type"]]
+		"cpu":
+			return "Socket %s, %dW" % [part["socket"], int(part["watt"])]
+		"ram":
+			return String(part["ram_type"])
+		"gpu":
+			return "%dW" % int(part["watt"])
+		"psu":
+			return "จ่ายไฟ %dW" % int(part["supply_watt"])
+	return "-"
+
+
 ## ไฟที่เครื่องใช้จริง = W ของ CPU + W ของการ์ดจอ + 100
 static func used_watts(build: Dictionary, parts: Dictionary) -> int:
 	var cpu: Dictionary = get_part(build, "cpu", parts)

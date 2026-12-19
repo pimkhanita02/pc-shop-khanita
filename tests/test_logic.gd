@@ -33,6 +33,9 @@ func _initialize() -> void:
 	test_game_state()
 	test_text_format()
 	test_world_markers()
+	test_buying()
+	test_desk_assembly()
+	test_tech_info()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -433,3 +436,101 @@ func test_world_markers() -> void:
 			all_box = false
 	check(all_box, "collision ในฉากโลกเป็น BoxShape3D ทั้งหมด")
 	w.free()
+
+
+# ---------- การซื้อชิ้นส่วนผ่าน GameState ----------
+func new_game_state() -> Node:
+	var gs: Node = load("res://scripts/game_state.gd").new()
+	gs.new_game()
+	return gs
+
+
+func test_buying() -> void:
+	print("การซื้อชิ้นส่วน")
+	var gs: Node = new_game_state()
+	check(gs.buy_part("ram_d4_16"), "ซื้อ RAM DDR4 16GB ได้")
+	check_eq(gs.money, 30000 - 1400, "เงินลดตามราคาวันนี้ (1,400)")
+	check_eq(gs.inventory_count("ram_d4_16"), 1, "คลังเพิ่ม 1")
+	check(gs.buy_part("ram_d4_16"), "ซื้อชิ้นเดิมซ้ำได้")
+	check_eq(gs.inventory_count("ram_d4_16"), 2, "คลังเพิ่มเป็น 2")
+
+	# ราคาตามตลาดวันนี้
+	gs.market.multipliers["ram"] = 1.10
+	var before: int = gs.money
+	gs.buy_part("ram_d4_16")
+	check_eq(before - gs.money, 1540, "ซื้อตามราคาตลาด (ตัวคูณ 1.10 = 1,540)")
+
+	# ระดับ 2 ซื้อไม่ได้จนกว่าจะมีใบตัวแทนรุ่นสูง
+	before = gs.money
+	check(not gs.can_buy("cpu_a7"), "CPU A7 (ระดับ 2) ยังซื้อไม่ได้")
+	check(not gs.buy_part("cpu_a7"), "กดซื้อระดับ 2 ไม่สำเร็จ")
+	check_eq(gs.money, before, "ซื้อระดับ 2 ไม่สำเร็จ เงินไม่ลด")
+	check_eq(gs.inventory_count("cpu_a7"), 0, "ซื้อระดับ 2 ไม่สำเร็จ คลังไม่เพิ่ม")
+	gs.upgrades["dealer_license"] = true
+	check(gs.buy_part("cpu_a7"), "มีใบตัวแทนแล้วซื้อระดับ 2 ได้")
+
+	# เงินไม่พอ
+	gs.money = 1000
+	check(not gs.can_buy("case_std"), "เงิน 1,000 ซื้อเคส 1,200 ไม่ได้")
+	check(not gs.buy_part("case_std"), "กดซื้อตอนเงินไม่พอไม่สำเร็จ")
+	check_eq(gs.money, 1000, "เงินไม่พอ เงินคงเดิม")
+	check_eq(gs.inventory_count("case_std"), 0, "เงินไม่พอ คลังคงเดิม")
+	gs.money = 1200
+	check(gs.buy_part("case_std"), "เงินพอดีซื้อได้")
+	check_eq(gs.money, 0, "เงินเหลือ 0")
+	gs.free()
+
+
+# ---------- โต๊ะประกอบผ่าน GameState ----------
+func test_desk_assembly() -> void:
+	print("โต๊ะประกอบ")
+	var gs: Node = new_game_state()
+	for cat: String in BASIC:
+		gs.buy_part(BASIC[cat])
+	gs.buy_part("cpu_b3")
+	check(not gs.set_desk_slot("cpu", "gpu_g1"), "ใส่ชิ้นส่วนผิดหมวดไม่ได้")
+	check(not gs.set_desk_slot("gpu", "gpu_g1"), "ใส่ชิ้นที่ไม่มีในคลังไม่ได้")
+	for cat: String in BASIC:
+		check(gs.set_desk_slot(cat, BASIC[cat]), "ใส่ " + String(BASIC[cat]) + " ลงช่อง")
+	check(gs.set_desk_slot("cpu", "cpu_b3"), "เปลี่ยน CPU เป็น B3")
+
+	# ผิด: คลังเท่าเดิม สถิติเพิ่ม
+	var inv_before: Dictionary = gs.inventory.duplicate()
+	var bad: Dictionary = gs.assemble_desk()
+	check(not bool(bad["ok"]), "CPU B3 + MB-A4 ไม่ผ่าน")
+	check_eq(bad["errors"], ["CPU B3 ใช้ Socket B แต่เมนบอร์ด MB-A4 เป็น Socket A ใส่ด้วยกันไม่ได้"], "บอกเหตุผล Socket")
+	check_eq(gs.inventory, inv_before, "ประกอบผิด คลังเท่าเดิม")
+	check_eq(gs.pending_pcs.size(), 0, "ประกอบผิด ไม่มีเครื่องรอวาง")
+	check_eq(gs.build_stats["builds_fail"], 1, "สถิติไม่ผ่าน +1")
+	check_eq(gs.build_stats["fail_r2"], 1, "สถิติ R2 +1")
+	check_eq(gs.desk_build["cpu"], "cpu_b3", "ประกอบผิด ชิ้นส่วนยังอยู่บนโต๊ะ")
+
+	# ถูก: คลังลด เครื่องรอวางเพิ่ม
+	gs.set_desk_slot("cpu", "cpu_a3")
+	var ok: Dictionary = gs.assemble_desk()
+	check(bool(ok["ok"]), "เครื่องพื้นฐานผ่าน")
+	check_eq(gs.pending_pcs.size(), 1, "เครื่องรอวาง +1")
+	check_eq(gs.inventory_count("cpu_a3"), 0, "CPU A3 ออกจากคลัง")
+	check_eq(gs.inventory_count("case_std"), 0, "เคสออกจากคลัง")
+	check_eq(gs.inventory_count("cpu_b3"), 1, "CPU B3 ที่ไม่ได้ใช้ยังอยู่ในคลัง")
+	check_eq(gs.desk_build.size(), 0, "ประกอบผ่านแล้วโต๊ะว่าง")
+	check_eq(gs.build_stats["builds_ok"], 1, "สถิติผ่าน +1")
+	check_eq(PCBuild.machine_type(gs.pending_pcs[0]), "เครื่องทำงาน", "ได้เครื่องทำงาน")
+	check_eq(gs.fair_price(gs.pending_pcs[0]), 13080, "ราคากลางวันแรก 13,080")
+
+	# ล้างโต๊ะ
+	gs.set_desk_slot("cpu", "cpu_b3")
+	gs.clear_desk()
+	check_eq(gs.desk_build.size(), 0, "ล้างโต๊ะแล้วทุกช่องว่าง")
+	check_eq(gs.inventory_count("cpu_b3"), 1, "ล้างโต๊ะไม่เสียชิ้นส่วน")
+	gs.free()
+
+
+func test_tech_info() -> void:
+	print("ข้อมูลเทคนิค")
+	check_eq(PCBuild.tech_info(parts["mb_a4"]), "Socket A, DDR4", "เมนบอร์ด")
+	check_eq(PCBuild.tech_info(parts["cpu_b7"]), "Socket B, 125W", "CPU")
+	check_eq(PCBuild.tech_info(parts["ram_d5_16"]), "DDR5", "RAM")
+	check_eq(PCBuild.tech_info(parts["gpu_g1"]), "75W", "การ์ดจอ")
+	check_eq(PCBuild.tech_info(parts["psu_750"]), "จ่ายไฟ 750W", "PSU")
+	check_eq(PCBuild.tech_info(parts["ssd_512"]), "-", "SSD ไม่มีข้อมูลเทคนิค")

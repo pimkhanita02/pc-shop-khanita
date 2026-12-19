@@ -28,6 +28,8 @@ var power: Power = Power.new()
 var quiz: Quiz = Quiz.new()
 ## สถิติการประกอบ: builds_ok, builds_fail, fail_r1 – fail_r4 (GDD หัวข้อ 4)
 var build_stats: Dictionary = PCBuild.new_stats()
+## ชิ้นส่วนที่ใส่ไว้บนโต๊ะประกอบ: หมวด -> id (ยังอยู่ในคลังจนกว่าจะประกอบผ่าน)
+var desk_build: Dictionary = {}
 
 
 func _ready() -> void:
@@ -51,6 +53,7 @@ func new_game() -> void:
 	quiz = Quiz.new(Quiz.load_questions())
 	quiz.shuffle(rng)
 	build_stats = PCBuild.new_stats()
+	desk_build = {}
 
 
 ## จำนวนช่องชั้นวางที่ใช้ได้ (2 + อัปเกรด)
@@ -70,6 +73,53 @@ func is_part_unlocked(part_id: String) -> bool:
 
 func inventory_count(part_id: String) -> int:
 	return int(inventory.get(part_id, 0))
+
+
+## ซื้อได้ไหม: ปลดล็อกแล้ว และเงินพอ
+func can_buy(part_id: String) -> bool:
+	return parts.has(part_id) and is_part_unlocked(part_id) and money >= part_price(part_id)
+
+
+## ซื้อชิ้นส่วน 1 ชิ้น ราคาตลาดวันนี้ เข้าคลังทันที คืน true ถ้าซื้อสำเร็จ
+func buy_part(part_id: String) -> bool:
+	if not can_buy(part_id):
+		return false
+	money -= part_price(part_id)
+	inventory[part_id] = inventory_count(part_id) + 1
+	return true
+
+
+## ชิ้นส่วนในคลังของหมวดนั้น (Array ของ id เรียงตามข้อมูลชิ้นส่วน)
+func inventory_in_category(category: String) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in parts:
+		if String(parts[id]["category"]) == category and inventory_count(id) > 0:
+			out.append(id)
+	return out
+
+
+## ใส่ชิ้นส่วนลงช่องบนโต๊ะ ("" = เอาออก) ต้องมีในคลังและหมวดตรง
+func set_desk_slot(category: String, part_id: String) -> bool:
+	if part_id == "":
+		desk_build.erase(category)
+		return true
+	if not parts.has(part_id) or String(parts[part_id]["category"]) != category or inventory_count(part_id) <= 0:
+		return false
+	desk_build[category] = part_id
+	return true
+
+
+## ล้างโต๊ะ: คืนทุกช่อง (ชิ้นส่วนยังอยู่ในคลัง)
+func clear_desk() -> void:
+	desk_build = {}
+
+
+## กดประกอบเครื่องบนโต๊ะ: ผ่านแล้วโต๊ะว่าง / ไม่ผ่าน ชิ้นส่วนยังอยู่บนโต๊ะให้แก้ใหม่
+func assemble_desk() -> Dictionary:
+	var result: Dictionary = assemble(desk_build)
+	if bool(result["ok"]):
+		desk_build = {}
+	return result
 
 
 ## ตรวจเครื่องตามกฎ R1–R4 และนับสถิติทุกครั้งที่กดประกอบ
