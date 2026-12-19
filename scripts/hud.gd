@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal phone_pressed
 signal close_shop_pressed
+signal pause_pressed
 
 @onready var day_label: Label = %DayLabel
 @onready var time_label: Label = %TimeLabel
@@ -13,6 +14,7 @@ signal close_shop_pressed
 @onready var prompt_label: Label = %PromptLabel
 @onready var phone_button: Button = %PhoneButton
 @onready var close_button: Button = %CloseShopButton
+@onready var pause_button: Button = %PauseButton
 
 const ENERGY_COLORS: Dictionary = {
 	"green": Color("5CC49A"),
@@ -32,6 +34,7 @@ func _ready() -> void:
 	hide_prompt()
 	phone_button.pressed.connect(func() -> void: phone_pressed.emit())
 	close_button.pressed.connect(func() -> void: close_shop_pressed.emit())
+	pause_button.pressed.connect(func() -> void: pause_pressed.emit())
 	_build_energy()
 	_build_messages()
 
@@ -123,6 +126,7 @@ func set_money(value: int) -> void:
 func set_buttons_enabled(phone: bool, close_shop: bool) -> void:
 	phone_button.disabled = not phone
 	close_button.disabled = not close_shop
+	pause_button.disabled = not close_shop
 
 
 func show_prompt(text: String) -> void:

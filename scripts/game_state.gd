@@ -10,6 +10,7 @@ const MAX_SHELVES: int = 4
 const DAY_SECONDS: float = 240.0
 const GOAL_MONEY: int = 100000
 const BLACKOUT_MESSAGE: String = "ไฟดับ ใช้งานไม่ได้"
+const SAVE_PATH: String = "user://save.json"
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -26,7 +27,7 @@ var pending_pcs: Array = []
 var shelves: Array = [null, null, null, null]
 var market: Market = Market.new()
 ## อัปเกรดร้าน (GDD หัวข้อ 9)
-var upgrades: Dictionary = {"shelf_extra": 0, "shop_sign": false, "dealer_license": false}
+var upgrades: Dictionary = Upgrades.new_state()
 var power: Power = Power.new()
 var quiz: Quiz = Quiz.new()
 ## สถิติการประกอบ: builds_ok, builds_fail, fail_r1 – fail_r4 (GDD หัวข้อ 4)
@@ -41,6 +42,12 @@ var profit_total: int = 0
 var time_left: float = DAY_SECONDS
 ## ตัวเลขของวันนี้ (ใช้ในหน้าสรุปวัน)
 var today: Dictionary = _new_today()
+## เงินสูงสุดตอนจบวัน (แสดงในหน้าจบเกม)
+var max_money: int = START_MONEY
+## หยุดเกมอยู่ไหม (GDD 11.4) ระหว่างหยุด เวลาของวันและพลังงานไม่เดิน
+var paused: bool = false
+## ข้อมูลหน้าสรุปวันล่าสุด (อัปเดตเมื่อซื้ออัปเกรด)
+var last_summary: Dictionary = {}
 
 
 func _ready() -> void:
@@ -59,7 +66,7 @@ func new_game() -> void:
 	pending_pcs = []
 	shelves = [null, null, null, null]
 	market = Market.new()
-	upgrades = {"shelf_extra": 0, "shop_sign": false, "dealer_license": false}
+	upgrades = Upgrades.new_state()
 	power = Power.new()
 	quiz = Quiz.new(Quiz.load_questions())
 	quiz.shuffle(rng)
@@ -69,6 +76,9 @@ func new_game() -> void:
 	profit_total = 0
 	time_left = DAY_SECONDS
 	today = _new_today()
+	max_money = START_MONEY
+	paused = false
+	last_summary = {}
 
 
 static func _new_today() -> Dictionary:
@@ -81,6 +91,8 @@ static func _new_today() -> Dictionary:
 ## พลังงานลด และนับถอยหลังคำถามไปพร้อมกัน
 ## คืนเหตุการณ์: warning (พลังงานเพิ่งต่ำกว่า 20), blackout (เพิ่งไฟดับ), day_over (หมดเวลา)
 func tick_day(delta: float) -> Dictionary:
+	if paused:
+		return {"warning": false, "blackout": false, "day_over": false}
 	var was_blackout: bool = power.is_blackout()
 	time_left = maxf(time_left - delta, 0.0)
 	var warning: bool = power.tick(delta)
@@ -92,12 +104,17 @@ func tick_day(delta: float) -> Dictionary:
 	}
 
 
-## ปิดร้าน: คิดกำไรวันนี้ รวมเข้ากำไรรวม แล้วคืนข้อมูลหน้าสรุปวัน
+## ปิดร้าน: คิดกำไรวันนี้ รวมเข้ากำไรรวม ตรวจเป้าหมาย (GDD 10) แล้วคืนข้อมูลหน้าสรุปวัน
+## summary["result"]: "win" / "time_up" / "" (เล่นต่อ)
 func end_day() -> Dictionary:
 	time_left = 0.0
+	paused = false
 	var summary: Dictionary = DaySummary.make(day, int(today["sold"]), int(today["revenue"]),
 		int(today["parts_spent"]), int(today["upgrade_spent"]), money)
 	profit_total += int(summary["profit"])
+	max_money = maxi(max_money, money)
+	summary["result"] = DaySummary.game_result(money, day, GOAL_MONEY, MAX_DAYS)
+	last_summary = summary
 	return summary
 
 
@@ -107,6 +124,135 @@ func start_new_day() -> void:
 	market.new_day(rng)
 	time_left = DAY_SECONDS
 	today = _new_today()
+	desk_build = {}
+	last_summary = {}
+
+
+# ---------- อัปเกรด (GDD หัวข้อ 9) ----------
+
+func can_buy_upgrade(id: String) -> bool:
+	return Upgrades.can_buy(upgrades, id, money)
+
+
+## ซื้ออัปเกรดในหน้าสรุปวัน: หักเงิน หักจากกำไรของวันนั้น (รวมถึงกำไรรวม) และอัปเดตหน้าสรุปทันที
+func buy_upgrade(id: String) -> bool:
+	if not can_buy_upgrade(id):
+		return false
+	var cost: int = Upgrades.price(upgrades, id)
+	Upgrades.apply(upgrades, id)
+	money -= cost
+	today["upgrade_spent"] = int(today["upgrade_spent"]) + cost
+	profit_total -= cost
+	if not last_summary.is_empty():
+		last_summary["upgrade_spent"] = int(today["upgrade_spent"])
+		last_summary["profit"] = DaySummary.profit(int(last_summary["revenue"]),
+			int(last_summary["parts_spent"]), int(last_summary["upgrade_spent"]))
+		last_summary["money"] = money
+	return true
+
+
+# ---------- เซฟ (GDD หัวข้อ 12) ----------
+
+## ข้อมูลที่เซฟ (ตอนเปิดวันใหม่ จึงไม่มีตัวเลขของวันนี้และตำแหน่งผู้เล่น)
+func to_save_dict() -> Dictionary:
+	return {
+		"day": day,
+		"money": money,
+		"inventory": inventory.duplicate(),
+		"shelves": shelves.duplicate(true),
+		"pending_pcs": pending_pcs.duplicate(true),
+		"market": {"multipliers": market.multipliers.duplicate(), "history": market.history.duplicate(true)},
+		"upgrades": upgrades.duplicate(),
+		"stats": {
+			"pcs_sold": pcs_sold,
+			"profit_total": profit_total,
+			"max_money": max_money,
+			"build": build_stats.duplicate(),
+		},
+		"power": {"energy": power.energy, "warning_armed": power.warning_armed},
+		"quiz": {
+			"order": Array(quiz.order),
+			"index": quiz.index,
+			"answered": quiz.answered,
+			"quiz_correct": quiz.quiz_correct,
+			"quiz_wrong": quiz.quiz_wrong,
+		},
+	}
+
+
+## โหลดข้อมูลเซฟเข้า GameState แล้วเริ่มวันนั้นใหม่ตั้งแต่ต้น คืน false ถ้าข้อมูลใช้ไม่ได้
+func apply_save_dict(d: Dictionary) -> bool:
+	if not d.has("day") or not d.has("money"):
+		return false
+	new_game()
+	day = int(d["day"])
+	money = int(d["money"])
+	inventory = SaveData.int_dict(d.get("inventory", {}))
+	var saved_shelves: Array = d.get("shelves", [])
+	for i: int in MAX_SHELVES:
+		shelves[i] = SaveData.pc_or_null(saved_shelves[i]) if i < saved_shelves.size() else null
+	pending_pcs = []
+	for pc: Variant in d.get("pending_pcs", []):
+		if SaveData.pc_or_null(pc) != null:
+			pending_pcs.append(SaveData.pc_or_null(pc))
+	var m: Dictionary = d.get("market", {})
+	var mult: Dictionary = SaveData.float_dict(m.get("multipliers", {}))
+	var hist: Dictionary = m.get("history", {})
+	for cat: String in Market.CATEGORIES:
+		if mult.has(cat):
+			market.multipliers[cat] = mult[cat]
+		if hist.has(cat):
+			market.history[cat] = SaveData.float_array(hist[cat])
+	var up: Dictionary = d.get("upgrades", {})
+	upgrades = {
+		"shelf_extra": int(up.get("shelf_extra", 0)),
+		"shop_sign": bool(up.get("shop_sign", false)),
+		"dealer_license": bool(up.get("dealer_license", false)),
+	}
+	var st: Dictionary = d.get("stats", {})
+	pcs_sold = int(st.get("pcs_sold", 0))
+	profit_total = int(st.get("profit_total", 0))
+	max_money = int(st.get("max_money", money))
+	var b: Dictionary = SaveData.int_dict(st.get("build", {}))
+	for k: String in build_stats:
+		build_stats[k] = int(b.get(k, 0))
+	var p: Dictionary = d.get("power", {})
+	power.energy = clampf(float(p.get("energy", Power.MAX_ENERGY)), 0.0, Power.MAX_ENERGY)
+	power.warning_armed = bool(p.get("warning_armed", true))
+	var q: Dictionary = d.get("quiz", {})
+	var order: Array[int] = SaveData.int_array(q.get("order", []))
+	if order.size() == quiz.questions.size():
+		quiz.order = order
+		quiz.index = clampi(int(q.get("index", 0)), 0, order.size() - 1)
+		quiz.answered = bool(q.get("answered", false))
+	quiz.quiz_correct = int(q.get("quiz_correct", 0))
+	quiz.quiz_wrong = int(q.get("quiz_wrong", 0))
+	return true
+
+
+func save_game(path: String = SAVE_PATH) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_warning("เซฟเกมไม่ได้: " + path)
+		return false
+	file.store_string(SaveData.to_json(to_save_dict()))
+	file.close()
+	return true
+
+
+func has_save(path: String = SAVE_PATH) -> bool:
+	return FileAccess.file_exists(path)
+
+
+func load_game(path: String = SAVE_PATH) -> bool:
+	if not has_save(path):
+		return false
+	return apply_save_dict(SaveData.from_json(FileAccess.get_file_as_string(path)))
+
+
+func delete_save(path: String = SAVE_PATH) -> void:
+	if has_save(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 # ---------- ไฟฟ้าและคำถาม (GDD หัวข้อ 16) ----------

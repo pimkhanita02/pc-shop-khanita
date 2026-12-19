@@ -41,6 +41,10 @@ func _initialize() -> void:
 	test_day_cycle()
 	test_blackout_and_quiz()
 	test_phone_helpers()
+	test_upgrades()
+	test_save_load()
+	test_goal()
+	test_pause()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -743,3 +747,157 @@ func test_phone_helpers() -> void:
 	check_eq(Power.new(50.0).color_level(), "yellow", "พลังงาน 50 สีเหลือง")
 	check_eq(Power.new(21.0).color_level(), "yellow", "พลังงาน 21 สีเหลือง")
 	check_eq(Power.new(20.0).color_level(), "red", "พลังงาน 20 สีแดง")
+
+
+# ---------- อัปเกรดร้าน (GDD 9) ----------
+func test_upgrades() -> void:
+	print("อัปเกรดร้าน")
+	var gs: Node = new_game_state()
+	gs.money = 60000
+	gs.end_day()
+	check_eq(gs.shelf_count(), 2, "เริ่มมีชั้นวาง 2 ช่อง")
+	check_eq(Upgrades.price(gs.upgrades, "shelf"), 8000, "ชั้นวางเพิ่มครั้งที่ 1 ราคา 8,000")
+	check_eq(Upgrades.title(gs.upgrades, "shelf"), "ชั้นวางเพิ่ม (ครั้งที่ 1)", "ชื่อปุ่มครั้งที่ 1")
+	check(gs.buy_upgrade("shelf"), "ซื้อชั้นวางครั้งที่ 1")
+	check_eq(gs.shelf_count(), 3, "ชั้นวาง 2 → 3 ช่อง")
+	check_eq(gs.money, 52000, "หักเงิน 8,000")
+	check_eq(Upgrades.price(gs.upgrades, "shelf"), 15000, "ชั้นวางเพิ่มครั้งที่ 2 ราคา 15,000")
+	check(gs.buy_upgrade("shelf"), "ซื้อชั้นวางครั้งที่ 2")
+	check_eq(gs.shelf_count(), 4, "ชั้นวาง 3 → 4 ช่อง")
+	check(Upgrades.is_owned(gs.upgrades, "shelf"), "ชั้นวางซื้อครบแล้ว")
+	check(not gs.buy_upgrade("shelf"), "ซื้อชั้นวางครั้งที่ 3 ไม่ได้")
+	check_eq(gs.money, 37000, "ซื้อไม่สำเร็จ เงินไม่ลด")
+
+	check(not gs.is_part_unlocked("cpu_a7"), "ยังไม่มีใบตัวแทน ซื้อระดับ 2 ไม่ได้")
+	check(gs.buy_upgrade("dealer_license"), "ซื้อใบตัวแทนรุ่นสูง 12,000")
+	check(gs.is_part_unlocked("cpu_a7"), "มีใบตัวแทนแล้ว ซื้อระดับ 2 ได้")
+	check_eq(gs.money, 25000, "หักเงิน 12,000")
+
+	check_eq(CustomerFlow.spawn_interval(bool(gs.upgrades["shop_sign"])), 6.0, "ไม่มีป้าย ลูกค้ามาทุก 6 วินาที")
+	check(gs.buy_upgrade("shop_sign"), "ซื้อป้ายร้าน 10,000")
+	check_eq(CustomerFlow.spawn_interval(bool(gs.upgrades["shop_sign"])), 3.0, "มีป้าย ลูกค้ามาทุก 3 วินาที")
+	check_eq(gs.money, 15000, "หักเงิน 10,000")
+	check(Upgrades.is_owned(gs.upgrades, "shop_sign"), "ป้ายร้านซื้อแล้ว")
+
+	# อัปเกรดหักจากกำไรของวันนั้น และกำไรรวม หน้าสรุปอัปเดตทันที
+	check_eq(gs.today["upgrade_spent"], 45000, "เงินที่ใช้ซื้ออัปเกรดวันนี้ 45,000")
+	check_eq(gs.last_summary["upgrade_spent"], 45000, "หน้าสรุปอัปเดตเงินอัปเกรด")
+	check_eq(gs.last_summary["profit"], -45000, "กำไรวันนี้ลดตามอัปเกรด")
+	check_eq(gs.last_summary["money"], 15000, "หน้าสรุปอัปเดตเงินคงเหลือ")
+	check_eq(gs.profit_total, -45000, "กำไรรวมลดตามอัปเกรด")
+
+	var poor: Node = new_game_state()
+	poor.money = 7000
+	check(not poor.can_buy_upgrade("shelf"), "เงินไม่พอ ซื้อชั้นวางไม่ได้")
+	check(not poor.buy_upgrade("shelf"), "เงินไม่พอ กดซื้อไม่สำเร็จ")
+	check_eq(poor.money, 7000, "เงินไม่พอ เงินไม่ลด")
+	gs.free()
+	poor.free()
+
+
+# ---------- เซฟ (GDD 12) ----------
+func test_save_load() -> void:
+	print("เซฟและโหลด")
+	var path: String = "user://test_save.json"
+	var gs: Node = new_game_state()
+	gs.start_new_day()
+	gs.start_new_day()
+	gs.money = 41230
+	gs.inventory = {"cpu_a3": 2, "ram_d4_16": 1}
+	gs.shelves[1] = BASIC.duplicate()
+	gs.pending_pcs.append(BASIC.duplicate())
+	gs.upgrades["shelf_extra"] = 1
+	gs.upgrades["dealer_license"] = true
+	gs.pcs_sold = 7
+	gs.profit_total = 11230
+	gs.max_money = 45000
+	gs.build_stats["builds_ok"] = 5
+	gs.build_stats["fail_r2"] = 3
+	gs.power.energy = 37.5
+	gs.power.warning_armed = true
+	gs.quiz.answer(int(gs.quiz.current()["answer"]))
+	gs.quiz.tick(10.0)
+	gs.quiz.next(gs.rng)
+	gs.quiz.answer((int(gs.quiz.current()["answer"]) + 1) % 4)
+	check(gs.save_game(path), "เซฟลงไฟล์ได้")
+	check(gs.has_save(path), "มีไฟล์เซฟ")
+
+	var loaded: Node = load("res://scripts/game_state.gd").new()
+	loaded.parts = gs.parts
+	check(loaded.load_game(path), "โหลดเซฟได้")
+	var a: String = JSON.stringify(gs.to_save_dict())
+	var b: String = JSON.stringify(loaded.to_save_dict())
+	check_eq(b, a, "โหลดแล้วได้ค่าเดิมทุกค่า")
+	check_eq(loaded.day, 3, "วันเดิม")
+	check_eq(loaded.money, 41230, "เงินเดิม")
+	check_eq(loaded.inventory, {"cpu_a3": 2, "ram_d4_16": 1}, "คลังเดิม")
+	check_eq(loaded.shelves[1], BASIC, "เครื่องบนชั้นช่องเดิม")
+	check_eq(loaded.shelves[0], null, "ช่องว่างยังว่าง")
+	check_eq(loaded.pending_pcs.size(), 1, "เครื่องรอวางเดิม")
+	check_eq(loaded.market.history["cpu"].size(), 3, "ประวัติตลาดเดิม")
+	check(is_equal_approx(loaded.market.get_multiplier("gpu"), gs.market.get_multiplier("gpu")), "ตัวคูณตลาดเดิม")
+	check_eq(loaded.shelf_count(), 3, "อัปเกรดเดิม")
+	check_eq(loaded.build_stats["fail_r2"], 3, "สถิติการประกอบเดิม")
+	check_eq(loaded.power.energy, 37.5, "พลังงานเดิม")
+	check_eq(loaded.quiz.order, gs.quiz.order, "ลำดับคำถามเดิม")
+	check_eq(loaded.quiz.index, 1, "ข้อถัดไปเดิม")
+	check_eq(loaded.quiz.quiz_correct, 1, "ตอบถูกเดิม")
+	check_eq(loaded.quiz.quiz_wrong, 1, "ตอบผิดเดิม")
+	check_eq(loaded.time_left, 240.0, "เริ่มวันใหม่ตั้งแต่ต้น")
+	check_eq(loaded.today["revenue"], 0, "ตัวเลขวันนี้เริ่มใหม่")
+
+	loaded.delete_save(path)
+	check(not loaded.has_save(path), "ลบเซฟแล้วไม่มีไฟล์")
+	check(not loaded.load_game(path), "ไม่มีเซฟ โหลดไม่ได้")
+	check(SaveData.from_json("ไม่ใช่ JSON").is_empty(), "ไฟล์เสีย = ไม่มีข้อมูล")
+	check(not loaded.apply_save_dict({}), "ข้อมูลว่าง โหลดไม่ได้")
+	gs.free()
+	loaded.free()
+
+
+# ---------- เป้าหมายและจบเกม (GDD 10) ----------
+func test_goal() -> void:
+	print("เป้าหมายและจบเกม")
+	check_eq(DaySummary.game_result(99990, 9), "", "ยังไม่ถึงเป้า ยังไม่ครบ 10 วัน = เล่นต่อ")
+	check_eq(DaySummary.game_result(100000, 4), "win", "เงินถึง 100,000 = ชนะ")
+	check_eq(DaySummary.game_result(120000, 10), "win", "วันที่ 10 ถึงเป้า = ชนะ")
+	check_eq(DaySummary.game_result(80000, 10), "time_up", "ครบ 10 วันไม่ถึงเป้า = สรุปผล")
+
+	var gs: Node = new_game_state()
+	gs.money = 100000
+	gs.shelves[0] = BASIC.duplicate()
+	check(gs.sell_pc(0, 5000), "ขายได้ระหว่างวัน")
+	check_eq(gs.money, 105000, "เงินเกินเป้าระหว่างวัน (ยังไม่จบเกม ตรวจตอนจบวัน)")
+	var s: Dictionary = gs.end_day()
+	check_eq(s["result"], "win", "จบวันที่มีเงิน 105,000 = จบเกมแบบชนะ")
+	check_eq(gs.max_money, 105000, "บันทึกเงินสูงสุด")
+
+	var g2: Node = new_game_state()
+	for i: int in 9:
+		check_eq(g2.end_day()["result"], "", "วันที่ %d ยังเล่นต่อ" % g2.day)
+		g2.start_new_day()
+	check_eq(g2.day, 10, "ถึงวันที่ 10")
+	check_eq(g2.end_day()["result"], "time_up", "จบวันที่ 10 ไม่ถึงเป้า = จบเกม")
+	gs.free()
+	g2.free()
+
+
+# ---------- หยุดเกม (GDD 11.4) ----------
+func test_pause() -> void:
+	print("หยุดเกม")
+	var gs: Node = new_game_state()
+	gs.tick_day(10.0)
+	var t: float = gs.time_left
+	var e: float = gs.power.energy
+	gs.quiz.answer((int(gs.quiz.current()["answer"]) + 1) % 4)
+	var cd: float = gs.quiz.cooldown
+	gs.paused = true
+	var ev: Dictionary = gs.tick_day(100.0)
+	check_eq(gs.time_left, t, "หยุดเกม เวลาของวันไม่ลด")
+	check_eq(gs.power.energy, e, "หยุดเกม พลังงานไม่ลด")
+	check_eq(gs.quiz.cooldown, cd, "หยุดเกม นับถอยหลังคำถามหยุด")
+	check(not bool(ev["day_over"]), "หยุดเกม ไม่หมดวัน")
+	gs.paused = false
+	gs.tick_day(1.0)
+	check(gs.time_left < t, "เล่นต่อ เวลาเดินอีกครั้ง")
+	gs.free()

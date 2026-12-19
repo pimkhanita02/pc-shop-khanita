@@ -15,6 +15,9 @@ const OFFER_WINDOW: PackedScene = preload("res://scenes/ui/offer_window.tscn")
 const QUIZ_WINDOW: PackedScene = preload("res://scenes/ui/quiz_window.tscn")
 const SUMMARY_WINDOW: PackedScene = preload("res://scenes/ui/summary_window.tscn")
 const PHONE: PackedScene = preload("res://scenes/ui/phone.tscn")
+const PAUSE_WINDOW: PackedScene = preload("res://scenes/ui/pause_window.tscn")
+const GAME_OVER_WINDOW: PackedScene = preload("res://scenes/ui/game_over_window.tscn")
+const MAIN_MENU_SCENE: String = "res://scenes/main_menu.tscn"
 
 ## จุดใช้งานที่ใช้ไม่ได้ตอนไฟดับ (GDD 16.2)
 const NEEDS_POWER: Array[String] = ["order", "assembly", "shelf"]
@@ -28,6 +31,8 @@ var current_window: CanvasLayer = null
 var phone: CanvasLayer = null
 ## หน้าสรุปวัน (null = อยู่ในร้านระหว่างวัน)
 var summary_window: CanvasLayer = null
+## หน้าต่างหยุดเกม (null = ไม่ได้หยุด)
+var pause_window: CanvasLayer = null
 ## เวลาของวันกำลังเดินไหม (false = อยู่หน้าสรุปวัน)
 var day_running: bool = true
 var _current: Interactable = null
@@ -43,6 +48,7 @@ func _ready() -> void:
 	interacted.connect(_on_interacted)
 	hud.phone_pressed.connect(toggle_phone)
 	hud.close_shop_pressed.connect(end_day)
+	hud.pause_pressed.connect(open_pause)
 	customers.world = world
 	_enter_shop()
 
@@ -90,6 +96,9 @@ func _input(event: InputEvent) -> void:
 		elif current_window != null:
 			get_viewport().set_input_as_handled()
 			close_window()
+	elif event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		open_pause()
 	elif event.is_action_pressed("phone"):
 		get_viewport().set_input_as_handled()
 		toggle_phone()
@@ -267,9 +276,17 @@ func end_day() -> void:
 	customers.clear()
 	hud.set_buttons_enabled(false, false)
 	var summary: Dictionary = GameState.end_day()
+	var result: String = String(summary["result"])
+	if result != "":
+		# เกมจบแล้ว: ลบเซฟ ปุ่ม "เล่นต่อ" ที่เมนูหลักจะกดไม่ได้
+		GameState.delete_save()
 	summary_window = SUMMARY_WINDOW.instantiate()
 	summary_window.summary = summary
-	summary_window.next_day_pressed.connect(start_new_day)
+	if result != "":
+		summary_window.next_day_pressed.connect(show_game_over.bind(result))
+	else:
+		summary_window.next_day_pressed.connect(start_new_day)
+	summary_window.upgraded.connect(_on_upgraded)
 	summary_window.closed.connect(func() -> void:
 		summary_window = null
 		_refresh_ui_lock())
@@ -277,10 +294,64 @@ func end_day() -> void:
 	_refresh_ui_lock()
 
 
-## ปุ่ม "เปิดร้านวันใหม่": วัน +1 ตลาดเปลี่ยนราคา ผู้เล่นกลับไปที่ PlayerSpawn
+## ปุ่ม "เปิดร้านวันใหม่": วัน +1 ตลาดเปลี่ยนราคา ผู้เล่นกลับไปที่ PlayerSpawn แล้วเซฟ (GDD 7, 12)
 func start_new_day() -> void:
 	GameState.start_new_day()
+	GameState.save_game()
 	_enter_shop()
+
+
+## ซื้ออัปเกรดแล้ว เห็นผลในร้าน 3 มิติทันที (ชั้นวาง 3–4 ป้ายร้าน)
+func _on_upgraded(_id: String) -> void:
+	world.set_shelf_count(GameState.shelf_count())
+	world.set_sign_visible(bool(GameState.upgrades["shop_sign"]))
+	update_shelf_models()
+
+
+## หน้าจบเกม (GDD 10)
+func show_game_over(result: String) -> void:
+	var w: CanvasLayer = GAME_OVER_WINDOW.instantiate()
+	w.result = result
+	w.play_again_pressed.connect(play_again)
+	w.main_menu_pressed.connect(go_to_main_menu)
+	add_child(w)
+	set_ui_open(true)
+
+
+## เล่นใหม่ตั้งแต่วันที่ 1
+func play_again() -> void:
+	GameState.new_game()
+	GameState.save_game()
+	get_tree().reload_current_scene()
+
+
+# ---------- หยุดเกม (GDD 11.4) ----------
+
+## กดได้เฉพาะตอนอยู่ในร้านระหว่างวัน ระหว่างหยุด SceneTree หยุดทั้งหมด
+func open_pause() -> void:
+	if pause_window != null or not day_running:
+		return
+	GameState.paused = true
+	get_tree().paused = true
+	pause_window = PAUSE_WINDOW.instantiate()
+	pause_window.closed.connect(_on_pause_closed)
+	pause_window.main_menu_pressed.connect(go_to_main_menu)
+	add_child(pause_window)
+	hud.hide_prompt()
+
+
+func _on_pause_closed() -> void:
+	pause_window = null
+	GameState.paused = false
+	get_tree().paused = false
+	_current = null
+
+
+## กลับเมนูหลัก (ไม่เซฟกลางวัน)
+func go_to_main_menu() -> void:
+	GameState.paused = false
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 
 
 # ---------- ระบบ "กด E" ----------
@@ -440,3 +511,37 @@ func _debug_stand_near(marker_name: String) -> void:
 	player.velocity = Vector3.ZERO
 	player.face_direction(-front)
 	player.camera_pivot.rotation.y = atan2(front.x, front.z) + 0.4
+
+
+## เงิน 40,000 จบวัน แล้วซื้อชั้นวางเพิ่ม 1 ครั้ง (เห็นปุ่ม "ซื้อแล้ว" และปุ่มที่เงินไม่พอ)
+func debug_summary_upgrades() -> void:
+	GameState.money = 40000
+	end_day()
+	summary_window.buy("shelf")
+	summary_window.buy("shop_sign")
+
+
+## ซื้ออัปเกรดครบ แล้วดูร้าน: ชั้นวาง 4 ช่อง และป้ายร้าน
+func debug_after_upgrades() -> void:
+	for id: String in ["shelf", "shelf", "shop_sign"]:
+		Upgrades.apply(GameState.upgrades, id)
+	_on_upgraded("")
+	player.global_position = world.get_marker("PlayerSpawn").global_position
+	player.face_direction(Vector3(0, 0, -1))
+	player.camera_pivot.rotation.y = 0.35
+	player.spring_arm.spring_length = 6.0
+
+
+## หยุดเกม แล้วกดกลับเมนูหลัก 1 ครั้ง (เห็นคำเตือน)
+func debug_pause() -> void:
+	open_pause()
+	pause_window.press_main_menu()
+
+
+## เหมือน debug_after_upgrades แต่หันกล้องไปทางประตู (เห็นป้ายร้านที่ ShopSign)
+func debug_view_sign() -> void:
+	debug_after_upgrades()
+	var sign_pos: Vector3 = world.get_marker("ShopSign").global_position
+	player.global_position = sign_pos + Vector3(-2.5, -sign_pos.y, -4.0)
+	player.face_direction(Vector3(1, 0, 1.6))
+	player.camera_pivot.rotation.y = atan2(-1.0, -1.6)

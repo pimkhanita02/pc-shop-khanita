@@ -221,7 +221,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -340.0
+offset_left = -492.0
 offset_top = -76.0
 offset_right = -20.0
 offset_bottom = -20.0
@@ -237,6 +237,14 @@ layout_mode = 2
 disabled = true
 focus_mode = 0
 text = "มือถือ"
+
+[node name="PauseButton" type="Button" parent="Root/BottomBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 52)
+layout_mode = 2
+disabled = true
+focus_mode = 0
+text = "หยุดเกม"
 
 [node name="CloseShopButton" type="Button" parent="Root/BottomBar"]
 unique_name_in_owner = true
