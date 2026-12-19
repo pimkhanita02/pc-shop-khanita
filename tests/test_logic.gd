@@ -1,0 +1,360 @@
+extends SceneTree
+
+## เทสต์ตรรกะเกม (ไม่มีหน้าจอ ไม่ต่ออินเทอร์เน็ต)
+## รัน: godot --headless --path . -s res://tests/test_logic.gd
+## ผ่านทั้งหมดพิมพ์ TESTS_PASS ไม่ผ่านพิมพ์ TESTS_FAIL และ quit(1)
+
+var _failures: int = 0
+var _checks: int = 0
+var parts: Dictionary = {}
+
+const BASIC: Dictionary = {
+	"case": "case_std", "mainboard": "mb_a4", "cpu": "cpu_a3",
+	"ram": "ram_d4_16", "storage": "ssd_512", "psu": "psu_450",
+}
+const GAMING_450: Dictionary = {
+	"case": "case_std", "mainboard": "mb_a5", "cpu": "cpu_a7", "ram": "ram_d5_32",
+	"gpu": "gpu_g5", "storage": "ssd_1t", "psu": "psu_450",
+}
+
+
+func _initialize() -> void:
+	parts = PCBuild.load_parts()
+	test_parts_data()
+	test_build_examples()
+	test_build_errors()
+	test_build_stats()
+	test_fair_price()
+	test_market_range()
+	test_customer_offers()
+	test_questions_data()
+	test_power()
+	test_quiz()
+	test_game_state()
+
+	if _failures == 0:
+		print("ผ่าน %d ข้อตรวจ" % _checks)
+		print("TESTS_PASS")
+		quit(0)
+	else:
+		print("ไม่ผ่าน %d จาก %d ข้อตรวจ" % [_failures, _checks])
+		print("TESTS_FAIL")
+		quit(1)
+
+
+func check(cond: bool, label: String) -> void:
+	_checks += 1
+	if not cond:
+		_failures += 1
+		print("  ✗ ไม่ผ่าน: " + label)
+
+
+func check_eq(actual: Variant, expected: Variant, label: String) -> void:
+	_checks += 1
+	if actual != expected:
+		_failures += 1
+		print("  ✗ ไม่ผ่าน: %s (ได้ %s ควรเป็น %s)" % [label, str(actual), str(expected)])
+
+
+func with_part(build: Dictionary, cat: String, id: String) -> Dictionary:
+	var b: Dictionary = build.duplicate()
+	if id == "":
+		b.erase(cat)
+	else:
+		b[cat] = id
+	return b
+
+
+# ---------- ข้อมูลชิ้นส่วน ----------
+func test_parts_data() -> void:
+	print("ข้อมูลชิ้นส่วน")
+	check_eq(parts.size(), 18, "มีชิ้นส่วน 18 ชิ้น")
+	check_eq(int(parts["case_std"]["base_price"]), 1200, "ราคาเคส")
+	check_eq(int(parts["cpu_b7"]["base_price"]), 10500, "ราคา CPU B7")
+	check_eq(int(parts["cpu_b7"]["watt"]), 125, "วัตต์ CPU B7")
+	check_eq(int(parts["gpu_g5"]["base_price"]), 14000, "ราคาการ์ดจอ G5")
+	check_eq(int(parts["psu_750"]["supply_watt"]), 750, "PSU 750W")
+	check_eq(String(parts["mb_b5"]["socket"]), "B", "MB-B5 Socket B")
+	check_eq(String(parts["mb_b5"]["ram_type"]), "DDR5", "MB-B5 DDR5")
+	check_eq(int(parts["ram_d5_32"]["tier"]), 2, "RAM DDR5 32GB ระดับ 2")
+	check_eq(int(parts["ssd_1t"]["tier"]), 1, "SSD 1TB ระดับ 1")
+	for id: String in parts:
+		check(PCBuild.CATEGORIES.has(String(parts[id]["category"])), "หมวดของ " + id + " ถูกต้อง")
+
+
+# ---------- ตัวอย่างในหัวข้อ 4 ----------
+func test_build_examples() -> void:
+	print("ตัวอย่างการประกอบ")
+	var r: Dictionary = PCBuild.check(BASIC, parts)
+	check(bool(r["ok"]), "เครื่องพื้นฐานผ่าน")
+	check_eq(PCBuild.required_watts(BASIC, parts), 198, "เครื่องพื้นฐานต้องการไฟ 198W")
+	check_eq(PCBuild.machine_type(BASIC), "เครื่องทำงาน", "เครื่องพื้นฐานเป็นเครื่องทำงาน")
+
+	r = PCBuild.check(GAMING_450, parts)
+	check(not bool(r["ok"]), "เครื่องเล่นเกมแรง + PSU 450W ไม่ผ่าน")
+	check_eq(r["rules"], ["R4"], "ผิดเฉพาะ R4")
+	check_eq(r["errors"], ["ต้องการไฟอย่างน้อย 510W (ใช้จริง 425W + เผื่อ 20%) แต่ PSU จ่ายได้ 450W"], "ข้อความ R4")
+	var g750: Dictionary = with_part(GAMING_450, "psu", "psu_750")
+	check(bool(PCBuild.check(g750, parts)["ok"]), "เปลี่ยนเป็น PSU 750W แล้วผ่าน")
+	check_eq(PCBuild.machine_type(g750), "เครื่องเล่นเกม", "มีการ์ดจอเป็นเครื่องเล่นเกม")
+
+	# ตัวเลขจากคลังคำถาม
+	var b7g5: Dictionary = with_part(with_part(g750, "cpu", "cpu_b7"), "mainboard", "mb_b5")
+	check_eq(PCBuild.required_watts(b7g5, parts), 534, "CPU B7 + G5 ต้องการ 534W")
+	var a3g1: Dictionary = with_part(BASIC, "gpu", "gpu_g1")
+	check_eq(PCBuild.required_watts(a3g1, parts), 288, "CPU A3 + G1 ต้องการ 288W")
+
+
+# ---------- ข้อความเมื่อผิด ----------
+func test_build_errors() -> void:
+	print("ข้อความเมื่อประกอบผิด")
+	var r: Dictionary = PCBuild.check(with_part(BASIC, "cpu", "cpu_b3"), parts)
+	check_eq(r["rules"], ["R2"], "Socket ผิด = R2")
+	check_eq(r["errors"], ["CPU B3 ใช้ Socket B แต่เมนบอร์ด MB-A4 เป็น Socket A ใส่ด้วยกันไม่ได้"], "ข้อความ R2")
+
+	r = PCBuild.check(with_part(BASIC, "ram", "ram_d5_16"), parts)
+	check_eq(r["rules"], ["R3"], "RAM ผิด = R3")
+	check_eq(r["errors"], ["เมนบอร์ด MB-A4 รองรับ DDR4 แต่เลือก RAM DDR5"], "ข้อความ R3")
+
+	r = PCBuild.check(with_part(with_part(BASIC, "ram", ""), "psu", ""), parts)
+	check_eq(r["rules"], ["R1"], "ขาดชิ้น = R1")
+	check_eq(r["errors"], ["ยังขาด: RAM, PSU"], "ข้อความ R1 (RAM, PSU)")
+
+	r = PCBuild.check(with_part(with_part(with_part(BASIC, "case", ""), "ram", ""), "psu", ""), parts)
+	check_eq(r["errors"], ["ยังขาด: เคส, RAM, PSU"], "ข้อความ R1 เรียงตามหมวด")
+
+	r = PCBuild.check({}, parts)
+	check_eq(r["errors"], ["ยังขาด: เคส, เมนบอร์ด, CPU, RAM, SSD, PSU"], "โต๊ะว่าง ขาดทุกชิ้นที่บังคับ")
+
+	# ผิดหลายข้อพร้อมกัน: ขาดเคส + Socket ผิด + RAM ผิด + ไฟไม่พอ
+	var multi: Dictionary = {
+		"mainboard": "mb_a4", "cpu": "cpu_b7", "ram": "ram_d5_32",
+		"gpu": "gpu_g5", "storage": "ssd_1t", "psu": "psu_450",
+	}
+	r = PCBuild.check(multi, parts)
+	check(not bool(r["ok"]), "ผิดหลายข้อไม่ผ่าน")
+	check_eq(r["rules"], ["R1", "R2", "R3", "R4"], "ผิดหลายข้อแสดงครบทุกข้อ")
+	check_eq(r["errors"], [
+		"ยังขาด: เคส",
+		"CPU B7 ใช้ Socket B แต่เมนบอร์ด MB-A4 เป็น Socket A ใส่ด้วยกันไม่ได้",
+		"เมนบอร์ด MB-A4 รองรับ DDR4 แต่เลือก RAM DDR5",
+		"ต้องการไฟอย่างน้อย 534W (ใช้จริง 445W + เผื่อ 20%) แต่ PSU จ่ายได้ 450W",
+	], "ข้อความผิดหลายข้อครบ")
+
+
+# ---------- สถิติการประกอบ ----------
+func test_build_stats() -> void:
+	print("สถิติการประกอบ")
+	var stats: Dictionary = PCBuild.new_stats()
+	var multi: Dictionary = {
+		"mainboard": "mb_a4", "cpu": "cpu_b7", "ram": "ram_d5_32",
+		"gpu": "gpu_g5", "storage": "ssd_1t", "psu": "psu_450",
+	}
+	PCBuild.record_stats(stats, PCBuild.check(multi, parts))
+	PCBuild.record_stats(stats, PCBuild.check(with_part(BASIC, "cpu", "cpu_b3"), parts))
+	PCBuild.record_stats(stats, PCBuild.check(BASIC, parts))
+	check_eq(stats["builds_ok"], 1, "ผ่าน 1 ครั้ง")
+	check_eq(stats["builds_fail"], 2, "ไม่ผ่าน 2 ครั้ง")
+	check_eq(stats["fail_r1"], 1, "ผิด R1 1 ครั้ง")
+	check_eq(stats["fail_r2"], 2, "ผิด R2 2 ครั้ง")
+	check_eq(stats["fail_r3"], 1, "ผิด R3 1 ครั้ง")
+	check_eq(stats["fail_r4"], 1, "ผิด R4 1 ครั้ง")
+
+
+# ---------- ราคากลาง ----------
+func test_fair_price() -> void:
+	print("ราคากลาง")
+	var m: Market = Market.new()
+	check_eq(PCBuild.fair_price(BASIC, parts, m), 13080, "เครื่องพื้นฐานที่ตัวคูณ 1.00 = 13,080")
+	m.multipliers["ram"] = 1.10
+	check_eq(m.part_price(parts["ram_d4_16"]), 1540, "RAM DDR4 ตัวคูณ 1.10 = 1,540")
+	check_eq(Market.round_to_ten(1234.0), 1230, "ปัดหลักสิบลง")
+	check_eq(Market.round_to_ten(1236.0), 1240, "ปัดหลักสิบขึ้น")
+
+
+# ---------- ตลาด ----------
+func test_market_range() -> void:
+	print("ตลาด 1,000 วัน")
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 12345
+	var m: Market = Market.new()
+	var in_range: bool = true
+	var max_step_ok: bool = true
+	for d: int in 1000:
+		var before: Dictionary = m.multipliers.duplicate()
+		m.new_day(rng)
+		for cat: String in Market.CATEGORIES:
+			var v: float = m.get_multiplier(cat)
+			if v < 0.75 or v > 1.35:
+				in_range = false
+			if absf(v - float(before[cat])) > 0.08 + 0.000001:
+				max_step_ok = false
+	check(in_range, "ตัวคูณไม่หลุดช่วง 0.75–1.35")
+	check(max_step_ok, "เปลี่ยนวันละไม่เกิน ±0.08")
+	for cat: String in Market.CATEGORIES:
+		check_eq((m.history[cat] as Array).size(), 7, "ประวัติ " + cat + " เก็บ 7 วัน")
+		check_eq(float(m.history[cat][6]), m.get_multiplier(cat), "ประวัติวันสุดท้าย = วันนี้ (" + cat + ")")
+
+
+# ---------- ลูกค้า ----------
+func test_customer_offers() -> void:
+	print("ข้อเสนอของลูกค้า")
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 777
+	var fair: int = 20000
+	var cases: Array = [
+		["student", false, 0.80, 1.00], ["student", true, 0.80, 1.00],
+		["office", false, 0.90, 1.10], ["office", true, 0.85, 1.00],
+		["gamer", true, 0.95, 1.25], ["gamer", false, 0.70, 0.85],
+	]
+	for c: Array in cases:
+		var ok: bool = true
+		for i: int in 500:
+			var offer: int = Customer.make_offer(String(c[0]), bool(c[1]), fair, rng)
+			if offer < roundi(fair * float(c[2])) or offer > roundi(fair * float(c[3])) or offer % 10 != 0:
+				ok = false
+		check(ok, "ข้อเสนอ %s (%s) อยู่ในช่วง %.2f–%.2f และปัดหลักสิบ" % [c[0], "เล่นเกม" if c[1] else "ทำงาน", c[2], c[3]])
+	var counts: Dictionary = {"student": 0, "office": 0, "gamer": 0}
+	for i: int in 3000:
+		var t: String = Customer.random_type(rng)
+		counts[t] = int(counts[t]) + 1
+	for t: String in counts:
+		check(int(counts[t]) > 850 and int(counts[t]) < 1150, "สุ่มลูกค้า " + t + " ใกล้เคียง 1 ใน 3")
+
+
+# ---------- คลังคำถาม ----------
+func test_questions_data() -> void:
+	print("คลังคำถาม")
+	var qs: Array = Quiz.load_questions()
+	check_eq(qs.size(), 30, "มี 30 ข้อ")
+	var ids: Dictionary = {}
+	for q: Variant in qs:
+		var d: Dictionary = q
+		check(d.has("id") and d.has("question") and d.has("explain"), "ข้อ %s มี id question explain" % str(d.get("id")))
+		check_eq((d["choices"] as Array).size(), 4, "ข้อ %s มี 4 ตัวเลือก" % str(d["id"]))
+		var a: int = int(d["answer"])
+		check(a >= 0 and a <= 3, "ข้อ %s answer อยู่ในช่วง 0–3" % str(d["id"]))
+		ids[int(d["id"])] = true
+	check_eq(ids.size(), 30, "id ไม่ซ้ำกัน")
+	check_eq(String(qs[0]["question"]), "ชิ้นส่วนใดทำหน้าที่ประมวลผลคำสั่งหลักของคอมพิวเตอร์", "ข้อความข้อ 1")
+	check_eq(int(qs[29]["answer"]), 3, "เฉลยข้อ 30 คือ ง")
+
+
+# ---------- พลังงาน ----------
+func test_power() -> void:
+	print("พลังงาน")
+	var p: Power = Power.new()
+	check_eq(p.energy, 100.0, "เริ่มที่ 100")
+	p.tick(240.0)
+	check_eq(p.energy, 0.0, "100 ผ่านไป 240 วินาที เหลือ 0")
+	check(p.is_blackout(), "พลังงาน 0 = ไฟดับ")
+
+	# เดินทีละเฟรมก็ต้องหมดพอดีที่ 240 วินาที
+	p = Power.new()
+	for i: int in 240 * 60:
+		p.tick(1.0 / 60.0)
+	check(p.is_blackout(), "ทีละเฟรม 240 วินาทีก็ไฟดับ")
+
+	p = Power.new(90.0)
+	p.add_correct()
+	check_eq(p.energy, 100.0, "ตอบถูกตอน 90 ได้ 100 ไม่ใช่ 110")
+	check(p.is_full(), "พลังงานเต็ม")
+
+	p = Power.new(0.0)
+	p.add_correct()
+	check(not p.is_blackout(), "ตอบถูกตอนไฟดับ ไฟกลับมา")
+	check_eq(p.energy, 20.0, "ได้ +20")
+
+	# เตือนทุกครั้งที่ลดลงต่ำกว่า 20 (GDD 16.1)
+	p = Power.new(21.0)
+	var warns: int = 0
+	for i: int in 10:
+		if p.tick(1.0):
+			warns += 1
+	check_eq(warns, 1, "ลดข้าม 20 เตือน 1 ครั้ง ไม่เตือนซ้ำทุกเฟรม")
+	check(not p.tick(0.0), "ยังต่ำกว่า 20 ไม่เตือนซ้ำ")
+	p.add_correct()  # กลับขึ้นไปเกิน 20
+	warns = 0
+	for i: int in 60:
+		if p.tick(1.0):
+			warns += 1
+	check_eq(warns, 1, "เติมจนเกิน 20 แล้วลดต่ำกว่า 20 อีก เตือนใหม่")
+	p = Power.new(20.0)
+	check(not p.tick(0.0), "พลังงาน 20 พอดียังไม่เตือน (ต้องต่ำกว่า 20)")
+	check(p.tick(0.1), "ต่ำกว่า 20 แล้วเตือน")
+
+
+# ---------- คำถาม ----------
+func test_quiz() -> void:
+	print("คำถามที่เครื่องปั่นไฟ")
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 2024
+	var q: Quiz = Quiz.new(Quiz.load_questions())
+	q.shuffle(rng)
+	var seen: Dictionary = {}
+	for i: int in 30:
+		var cur: Dictionary = q.current()
+		seen[int(cur["id"])] = true
+		q.answer(int(cur["answer"]))
+		q.next(rng)
+	check_eq(seen.size(), 30, "ถาม 30 ข้อแรกไม่ซ้ำกันเลย")
+	check_eq(q.quiz_correct, 30, "ตอบถูก 30 ข้อ นับ quiz_correct = 30")
+	check_eq(q.index, 0, "ครบ 30 ข้อแล้วสลับใหม่ เริ่มข้อแรก")
+
+	# ตอบผิดต้องรอ 5 วินาที
+	var cur2: Dictionary = q.current()
+	var wrong: int = (int(cur2["answer"]) + 1) % 4
+	check(not q.answer(wrong), "ตอบผิดได้ false")
+	check_eq(q.quiz_wrong, 1, "นับ quiz_wrong = 1")
+	check(not q.answer(int(cur2["answer"])), "ตอบซ้ำข้อเดิมไม่นับ")
+	check_eq(q.quiz_correct, 30, "ตอบซ้ำไม่เพิ่ม quiz_correct")
+	check(not q.can_next(), "ตอบผิดแล้วยังไปข้อต่อไปไม่ได้")
+	q.tick(4.9)
+	check(not q.can_next(), "ผ่านไป 4.9 วินาทียังไปไม่ได้")
+	check(not q.next(rng), "กดข้อต่อไประหว่างนับถอยหลังไม่ได้")
+	q.tick(0.1)
+	check(q.can_next(), "ครบ 5 วินาทีไปข้อต่อไปได้")
+	check(q.next(rng), "ไปข้อต่อไปสำเร็จ")
+	check(not q.can_next(), "ข้อใหม่ต้องตอบก่อนจึงไปต่อได้")
+
+	# ตอบถูกไปต่อได้ทันที
+	var cur3: Dictionary = q.current()
+	check(q.answer(int(cur3["answer"])), "ตอบถูกได้ true")
+	check(q.can_next(), "ตอบถูกไปข้อต่อไปได้ทันที")
+
+	# seed เดียวกันได้ลำดับเดียวกัน
+	var r1: RandomNumberGenerator = RandomNumberGenerator.new()
+	var r2: RandomNumberGenerator = RandomNumberGenerator.new()
+	r1.seed = 99
+	r2.seed = 99
+	var qa: Quiz = Quiz.new(Quiz.load_questions())
+	var qb: Quiz = Quiz.new(Quiz.load_questions())
+	qa.shuffle(r1)
+	qb.shuffle(r2)
+	check_eq(qa.order, qb.order, "seed เดียวกันได้ลำดับคำถามเดียวกัน")
+
+
+# ---------- GameState (สร้างโดยไม่ใส่ในต้นไม้ ไม่เรียก _ready) ----------
+func test_game_state() -> void:
+	print("GameState")
+	var gs: Node = load("res://scripts/game_state.gd").new()
+	gs.new_game()
+	check_eq(gs.money, 30000, "เงินเริ่มต้น 30,000")
+	check_eq(gs.day, 1, "เริ่มวันที่ 1")
+	check_eq(gs.shelf_count(), 2, "ชั้นวางเริ่ม 2 ช่อง")
+	check(not gs.is_part_unlocked("cpu_a7"), "ชิ้นส่วนระดับ 2 ยังซื้อไม่ได้")
+	check(gs.is_part_unlocked("cpu_a3"), "ชิ้นส่วนระดับ 1 ซื้อได้")
+	check_eq(gs.quiz.questions.size(), 30, "โหลดคำถาม 30 ข้อ")
+	for cat: String in BASIC:
+		gs.inventory[BASIC[cat]] = 1
+	var bad: Dictionary = gs.assemble(with_part(BASIC, "cpu", "cpu_b3"))
+	check(not bool(bad["ok"]), "ประกอบผิดไม่ผ่าน")
+	check_eq(gs.inventory_count("cpu_a3"), 1, "ประกอบไม่ผ่านไม่เสียชิ้นส่วน")
+	var good: Dictionary = gs.assemble(BASIC)
+	check(bool(good["ok"]), "ประกอบเครื่องพื้นฐานผ่าน")
+	check_eq(gs.inventory.size(), 0, "ประกอบผ่านแล้วชิ้นส่วนออกจากคลัง")
+	check_eq(gs.pending_pcs.size(), 1, "เครื่องไปอยู่ในเครื่องรอวาง")
+	check_eq(gs.fair_price(gs.pending_pcs[0]), 13080, "ราคากลางเครื่องรอวาง 13,080")
+	check_eq(gs.build_stats["builds_ok"], 1, "GameState นับประกอบผ่าน")
+	check_eq(gs.build_stats["fail_r2"], 1, "GameState นับผิด R2")
+	gs.free()

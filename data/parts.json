@@ -1,0 +1,20 @@
+[
+	{"id": "case_std", "category": "case", "name": "เคส ATX มาตรฐาน", "base_price": 1200, "tier": 1},
+	{"id": "mb_a4", "category": "mainboard", "name": "เมนบอร์ด MB-A4", "base_price": 2500, "socket": "A", "ram_type": "DDR4", "tier": 1},
+	{"id": "mb_b4", "category": "mainboard", "name": "เมนบอร์ด MB-B4", "base_price": 2800, "socket": "B", "ram_type": "DDR4", "tier": 1},
+	{"id": "mb_a5", "category": "mainboard", "name": "เมนบอร์ด MB-A5", "base_price": 4200, "socket": "A", "ram_type": "DDR5", "tier": 2},
+	{"id": "mb_b5", "category": "mainboard", "name": "เมนบอร์ด MB-B5", "base_price": 4800, "socket": "B", "ram_type": "DDR5", "tier": 2},
+	{"id": "cpu_a3", "category": "cpu", "name": "CPU A3", "base_price": 3500, "socket": "A", "watt": 65, "tier": 1},
+	{"id": "cpu_b3", "category": "cpu", "name": "CPU B3", "base_price": 3800, "socket": "B", "watt": 65, "tier": 1},
+	{"id": "cpu_a7", "category": "cpu", "name": "CPU A7", "base_price": 9500, "socket": "A", "watt": 105, "tier": 2},
+	{"id": "cpu_b7", "category": "cpu", "name": "CPU B7", "base_price": 10500, "socket": "B", "watt": 125, "tier": 2},
+	{"id": "ram_d4_16", "category": "ram", "name": "RAM DDR4 16GB", "base_price": 1400, "ram_type": "DDR4", "tier": 1},
+	{"id": "ram_d5_16", "category": "ram", "name": "RAM DDR5 16GB", "base_price": 2000, "ram_type": "DDR5", "tier": 1},
+	{"id": "ram_d5_32", "category": "ram", "name": "RAM DDR5 32GB", "base_price": 3800, "ram_type": "DDR5", "tier": 2},
+	{"id": "gpu_g1", "category": "gpu", "name": "การ์ดจอ G1", "base_price": 4500, "watt": 75, "tier": 1},
+	{"id": "gpu_g5", "category": "gpu", "name": "การ์ดจอ G5", "base_price": 14000, "watt": 220, "tier": 2},
+	{"id": "ssd_512", "category": "storage", "name": "SSD 512GB", "base_price": 1100, "tier": 1},
+	{"id": "ssd_1t", "category": "storage", "name": "SSD 1TB", "base_price": 1900, "tier": 1},
+	{"id": "psu_450", "category": "psu", "name": "PSU 450W", "base_price": 1200, "supply_watt": 450, "tier": 1},
+	{"id": "psu_750", "category": "psu", "name": "PSU 750W", "base_price": 2600, "supply_watt": 750, "tier": 1}
+]

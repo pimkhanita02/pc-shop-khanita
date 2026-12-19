@@ -1,5 +1,10 @@
 ; Engine configuration file.
-; ตั้งค่าโดยผู้สอน: Compatibility, 1280x720, ฟอนต์ไทย Sarabun
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
@@ -10,6 +15,10 @@ config/description="เกมจำลองร้านประกอบคอ
 run/main_scene="res://scenes/hello.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+
+[autoload]
+
+GameState="*res://scripts/game_state.gd"
 
 [display]
 
