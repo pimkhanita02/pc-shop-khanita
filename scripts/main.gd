@@ -606,3 +606,25 @@ func debug_game_over_csv() -> void:
 ## เงยกล้องขึ้นสุด (35°) เพื่อดูหิมะบนฟ้า (GDD 11.1.1, 11.2)
 func debug_look_up() -> void:
 	player.call("tilt_camera", deg_to_rad(90.0))
+
+
+## ผู้เล่นยืนนอกร้านบนถนน หันไปทางต้นคริสต์มาสใหญ่และรถไฟ (GDD 11.1.2)
+func debug_outside() -> void:
+	_debug_place_player(Vector3(3.0, 0, 5.5), Vector3(0, 0, 1))
+	var town: Node = world.get_node("SnowTown")
+	town.set("train_time", 6.6)
+	player.call("tilt_camera", deg_to_rad(12.0))
+
+
+## ผู้เล่นยืนบนถนน หันกลับมามองร้าน
+func debug_outside_shop() -> void:
+	_debug_place_player(Vector3(-4.5, 0, 9.0), Vector3(0.25, 0, -1))
+
+
+func _debug_place_player(pos: Vector3, facing: Vector3) -> void:
+	var m: Marker3D = Marker3D.new()
+	add_child(m)
+	m.global_position = pos
+	m.look_at(pos + facing, Vector3.UP)
+	player.place_at(m)
+	m.queue_free()

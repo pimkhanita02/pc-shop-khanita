@@ -50,6 +50,7 @@ func _initialize() -> void:
 	test_pending_scores()
 	test_sound()
 	test_score_csv()
+	test_snow_town()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -1213,3 +1214,70 @@ func test_score_csv() -> void:
 	gs.delete_save(path)
 	gs.free()
 	loaded.free()
+
+
+# ---------- เมืองหิมะวันคริสต์มาส (GDD 11.1.2) ----------
+func test_snow_town() -> void:
+	print("เมืองหิมะวันคริสต์มาส")
+	# รถไฟ: วิ่ง 6 ม./วินาที รอ 4 วินาที วนรอบ
+	var a: Vector3 = Vector3(-40, 0, 17.5)
+	var b: Vector3 = Vector3(40, 0, 17.5)
+	check(is_equal_approx(TrainPath.cycle_seconds(80.0), 80.0 / 6.0 + 4.0), "1 รอบ = วิ่ง 80/6 วินาที + รอ 4 วินาที")
+	check_eq(TrainPath.position_at(0.0, a, b), a, "เริ่มที่ต้นทาง")
+	check((TrainPath.position_at(80.0 / 12.0, a, b) as Vector3).is_equal_approx(Vector3(0, 0, 17.5)), "ครึ่งทางอยู่ตรงกลาง")
+	check(TrainPath.position_at(80.0 / 6.0 + 1.0, a, b) == null, "ถึงปลายทางแล้วหายไป (ช่วงรอ)")
+	check_eq(TrainPath.position_at(TrainPath.cycle_seconds(80.0), a, b), a, "ครบรอบแล้วเริ่มใหม่ที่ต้นทาง")
+	check(TrainPath.position_at(1.0, a, a) == null, "รางยาว 0 ไม่แสดงรถไฟ")
+
+	# มาร์กเกอร์ตาม GDD
+	var town: Node3D = (load("res://scenes/world/snow_town.tscn") as PackedScene).instantiate()
+	var groups: Dictionary = {"Houses": 8, "Pines": 12, "Snowmen": 3, "Lamps": 5, "Garlands": 3}
+	for g: String in groups:
+		var n: Node = town.get_node_or_null(g)
+		check(n != null and n.get_child_count() == int(groups[g]), "กลุ่ม %s มี %d มาร์กเกอร์" % [g, groups[g]])
+	var singles: Dictionary = {
+		"XmasTree": Vector3(0, 0, 12), "StreetStart": Vector3(-19, 0, 8), "StreetEnd": Vector3(19, 0, 8),
+		"PathStart": Vector3(4.25, 0, 4), "PathEnd": Vector3(4.25, 0, 8),
+		"TownMin": Vector3(-20, 0, -14), "TownMax": Vector3(20, 0, 15),
+		"TrainStart": a, "TrainEnd": b, "ShopXmasTree": Vector3(-4.85, 0, 2.9),
+	}
+	for k: String in singles:
+		var m: Node = town.get_node_or_null(k)
+		check(m is Marker3D and (m as Node3D).position.is_equal_approx(singles[k]), "มาร์กเกอร์ %s อยู่ที่ %s" % [k, str(singles[k])])
+	for g: Node in town.get_node("Garlands").get_children():
+		check(g.get_node_or_null("End") is Marker3D, "%s มีมาร์กเกอร์ปลาย End" % g.name)
+
+	# สร้างเมือง: กล่องชนเป็น BoxShape3D ทั้งหมด หลอดไฟวาดรวมชุดเดียว
+	town.call("build")
+	var shapes: Array[Node] = town.find_children("*", "CollisionShape3D", true, false)
+	var all_box: bool = not shapes.is_empty()
+	for s: Node in shapes:
+		if not ((s as CollisionShape3D).shape is BoxShape3D):
+			all_box = false
+	check(all_box, "กล่องชนในเมืองเป็น BoxShape3D ทั้งหมด")
+	var bulbs: MultiMeshInstance3D = town.get("bulbs_node")
+	check(bulbs != null and bulbs.multimesh.instance_count == (town.get("bulb_positions") as Array).size(), "หลอดไฟทุกดวงอยู่ใน MultiMesh ชุดเดียว")
+	check(bulbs != null and bulbs.multimesh.instance_count > 200, "มีไฟประดับมากกว่า 200 ดวง")
+	check(town.find_children("*", "OmniLight3D", true, false).is_empty() and town.find_children("*", "SpotLight3D", true, false).is_empty(), "ไม่มีไฟจริงเพิ่ม (เว็บลื่น)")
+	var tr: Node3D = town.get("train")
+	check(tr != null and tr.visible and tr.position.is_equal_approx(a), "รถไฟเริ่มที่ TrainStart")
+	check(tr != null and tr.find_children("*", "CollisionShape3D", true, false).is_empty(), "รถไฟไม่มีกล่องชน")
+	var before: int = bulbs.multimesh.instance_count if bulbs != null else 0
+	town.call("build")
+	check_eq(bulbs.multimesh.instance_count if bulbs != null else -1, before, "เรียกสร้างซ้ำไม่สร้างของซ้ำ")
+	town.free()
+
+	# ช่องประตูร้าน: กล่องชนผนังหน้าไม่ปิดช่อง x 3.5–5.0 ที่ความสูงคน
+	var w: Node3D = (load("res://scenes/world/shop_world.tscn") as PackedScene).instantiate()
+	var blocked: bool = false
+	for s: Node in w.get_node("RoomCollision").get_children():
+		var cs: CollisionShape3D = s
+		var half: Vector3 = (cs.shape as BoxShape3D).size * 0.5
+		for x: float in [3.6, 4.25, 4.9]:
+			for y: float in [0.3, 1.0, 1.8]:
+				var p: Vector3 = Vector3(x, y, 3.9) - cs.position
+				if absf(p.x) < half.x and absf(p.y) < half.y and absf(p.z) < half.z:
+					blocked = true
+	check(not blocked, "ช่องประตูร้านเดินผ่านได้")
+	check(w.get_node_or_null("SnowTown") != null, "ฉากโลกมีเมืองหิมะ SnowTown")
+	w.free()
