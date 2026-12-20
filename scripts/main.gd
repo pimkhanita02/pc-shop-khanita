@@ -676,3 +676,26 @@ func debug_ice_rink() -> void:
 ## ในร้านตอนมืดสุด (ตรวจว่ายังมองเห็นชัด)
 func debug_dusk_inside() -> void:
 	GameState.time_left = 8.0
+
+
+## ซานต้าบินผ่านเหนือร้าน มองจากถนนแล้วเงยกล้อง (GDD 11.1.3)
+func debug_santa_fly() -> void:
+	GameState.time_left = 100.0
+	_debug_place_player(Vector3(2.0, 0, 8.5), Vector3(0, 0, -1))
+	world.get_node("SnowTown").set("santa_time", 7.2)
+	player.call("tilt_camera", deg_to_rad(28.0))
+
+
+## ดาวเต็มฟ้าตอนใกล้หมดเวลา
+func debug_stars_night() -> void:
+	GameState.time_left = 6.0
+	_debug_place_player(Vector3(0.5, 0, 6.6), Vector3(0, 0, 1))
+	world.get_node("SnowTown").set("santa_time", 7.5)
+	player.call("tilt_camera", deg_to_rad(35.0))
+
+
+## ซานต้าบินผ่าน มองจากในร้าน (ร้านไม่มีหลังคา)
+func debug_santa_inside() -> void:
+	GameState.time_left = 100.0
+	world.get_node("SnowTown").set("santa_time", 7.0)
+	player.call("tilt_camera", deg_to_rad(35.0))

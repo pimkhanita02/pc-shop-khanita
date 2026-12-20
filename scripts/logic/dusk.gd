@@ -43,3 +43,11 @@ static func ambient_factor(d: float) -> float:
 
 static func sun_color(day_color: Color, d: float) -> Color:
 	return day_color.lerp(SUN_COLOR_NIGHT, clampf(d, 0.0, 1.0))
+
+
+## ความชัดของดาว 0–1: ไม่เห็นเมื่อ d ≤ 0.4 แล้วค่อย ๆ ชัดจนเต็มที่ตอน d = 1 (GDD 11.1.3)
+const STAR_START: float = 0.4
+
+
+static func star_alpha(d: float) -> float:
+	return smoothstep(STAR_START, 1.0, clampf(d, 0.0, 1.0))

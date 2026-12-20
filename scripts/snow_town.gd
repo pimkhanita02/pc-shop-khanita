@@ -40,6 +40,17 @@ var carousel_horses: Array = []
 var sliders: Array[Node3D] = []
 ## คนเดินถนน: แต่ละคนเป็น {"node", "points", "distance"}
 var people: Array[Dictionary] = []
+## ซานต้าบินผ่านฟ้า และดาว (GDD 11.1.3)
+const SANTA_SPEED: float = 8.0
+const SANTA_WAIT: float = 12.0
+const SANTA_BOB: float = 0.6
+const STAR_COUNT: int = 160
+const STAR_RADIUS: float = 45.0
+const STAR_SEED: int = 2512
+var flying_santa: Node3D = null
+var santa_time: float = 0.0
+var stars_node: MultiMeshInstance3D = null
+var _star_material: StandardMaterial3D = null
 var _blink_timer: float = 0.0
 var _blink_phase: int = 0
 
@@ -91,6 +102,8 @@ func build() -> void:
 	_build_ground()
 	_build_train()
 	_build_people()
+	_build_flying_santa()
+	_build_stars()
 	_build_extra_snow()
 	_build_bulbs()
 
@@ -101,6 +114,7 @@ func _process(delta: float) -> void:
 		_place_train()
 	anim_time += delta
 	_animate(delta)
+	_update_sky(delta)
 	_blink_timer += delta
 	if _blink_timer >= BLINK_SECONDS:
 		_blink_timer = 0.0
@@ -341,3 +355,89 @@ func _build_extra_snow() -> void:
 		s.emission_box_extents = Vector3(half_x, 0.2, (mx.z - mn.z) * 0.5)
 		s.position = Vector3(side * (20.0 + half_x), src.position.y, (mn.z + mx.z) * 0.5)
 		add_child(s)
+
+
+# ---------- ซานต้าขี่เลื่อนบินผ่านฟ้า ----------
+
+func _build_flying_santa() -> void:
+	if get_node_or_null("SkyStart") == null or get_node_or_null("SkyEnd") == null:
+		return
+	flying_santa = Node3D.new()
+	flying_santa.name = "FlyingSanta"
+	add_child(flying_santa)
+	TownProps.sleigh(flying_santa, false)
+	TownProps.santa(flying_santa, Vector3(-1.9, 1.1, 0))
+	TownProps.sparkle_trail(flying_santa, Vector3(-3.4, 0.6, 0))
+	var d: Vector3 = _marker_pos("SkyEnd") - _marker_pos("SkyStart")
+	# เลื่อนหันหน้า +x หมุนให้หันไปทางปลายทาง
+	flying_santa.rotation.y = atan2(-d.z, d.x)
+	_place_santa()
+
+
+func _place_santa() -> void:
+	if flying_santa == null:
+		return
+	var pos: Variant = TrainPath.position_at(santa_time, _marker_pos("SkyStart"), _marker_pos("SkyEnd"), SANTA_SPEED, SANTA_WAIT)
+	flying_santa.visible = pos != null
+	if pos != null:
+		flying_santa.position = (pos as Vector3) + Vector3(0, SANTA_BOB * sin(santa_time * 1.5), 0)
+
+
+# ---------- ดาวบนฟ้า ----------
+
+## ตำแหน่งดาวบนโดม (สุ่มแบบคงที่ด้วย seed เดิม) มุมเงย 15–85°
+static func star_points() -> Array[Vector3]:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = STAR_SEED
+	var out: Array[Vector3] = []
+	for i: int in STAR_COUNT:
+		var yaw: float = rng.randf() * TAU
+		var elev: float = deg_to_rad(rng.randf_range(15.0, 85.0))
+		out.append(Vector3(cos(yaw) * cos(elev), sin(elev), sin(yaw) * cos(elev)) * STAR_RADIUS)
+	return out
+
+
+func _build_stars() -> void:
+	var pts: Array[Vector3] = star_points()
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = TownProps.sphere_mesh(0.16, 4, 2)
+	mm.instance_count = pts.size()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = STAR_SEED + 1
+	for i: int in pts.size():
+		var s: float = rng.randf_range(0.6, 1.5)
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), pts[i]))
+	_star_material = StandardMaterial3D.new()
+	_star_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_star_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_star_material.albedo_color = Color(1.0, 0.97, 0.85, 0.0)
+	stars_node = MultiMeshInstance3D.new()
+	stars_node.name = "Stars"
+	stars_node.multimesh = mm
+	stars_node.material_override = _star_material
+	stars_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stars_node.top_level = true
+	stars_node.visible = false
+	add_child(stars_node)
+
+
+## ความมืดปัจจุบัน (จากฉากโลก ShopWorld.dusk ถ้าไม่มี = กลางวัน)
+func current_dusk() -> float:
+	var p: Node = get_parent()
+	if p != null and "dusk" in p:
+		return float(p.get("dusk"))
+	return 0.0
+
+
+func _update_sky(delta: float) -> void:
+	santa_time += delta
+	_place_santa()
+	if stars_node != null:
+		var a: float = Dusk.star_alpha(current_dusk())
+		stars_node.visible = a > 0.0
+		_star_material.albedo_color.a = a
+		# โดมดาวเลื่อนตามกล้องเสมอ ดาวจึงอยู่ไกลเท่าเดิมทุกที่ในเมือง
+		var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+		if cam != null:
+			stars_node.global_position = cam.global_position

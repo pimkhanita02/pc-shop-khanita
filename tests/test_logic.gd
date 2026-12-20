@@ -53,6 +53,7 @@ func _initialize() -> void:
 	test_snow_town()
 	test_player_skins()
 	test_night_market()
+	test_santa_and_stars()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -1478,4 +1479,59 @@ func test_night_market() -> void:
 		if cp != null:
 			flakes += cp.amount
 	check(flakes <= 1350, "เกล็ดหิมะรวม %d ไม่เกิน 1,350" % flakes)
+	w.free()
+
+
+# ---------- ซานต้าบินผ่านฟ้า และดาว (GDD 11.1.3) ----------
+func test_santa_and_stars() -> void:
+	print("ซานต้าบินและดาว")
+	# ตำแหน่งตามเวลา: ใช้ TrainPath แต่ความเร็ว 8 รอ 12 วินาที
+	var a: Vector3 = Vector3(-60, 11, -6)
+	var b: Vector3 = Vector3(60, 11, -6)
+	check(is_equal_approx(TrainPath.cycle_seconds(120.0, 8.0, 12.0), 27.0), "ซานต้า 1 รอบ = บิน 15 วินาที + รอ 12 วินาที")
+	check((TrainPath.position_at(7.5, a, b, 8.0, 12.0) as Vector3).is_equal_approx(Vector3(0, 11, -6)), "ครึ่งทางอยู่เหนือกลางเมือง")
+	check(TrainPath.position_at(20.0, a, b, 8.0, 12.0) == null, "ช่วงรอซานต้าหายไป")
+	check(is_equal_approx(TrainPath.cycle_seconds(80.0), 80.0 / 6.0 + 4.0), "รถไฟยังใช้ค่าเดิม")
+	check(TrainPath.position_at(1.0, a, b, 0.0, 1.0) == null, "ความเร็ว 0 ไม่แสดง")
+	# ความชัดของดาว
+	check_eq(Dusk.star_alpha(0.0), 0.0, "กลางวันไม่เห็นดาว")
+	check_eq(Dusk.star_alpha(0.4), 0.0, "dusk 0.4 ยังไม่เห็นดาว")
+	check(Dusk.star_alpha(0.7) > 0.0 and Dusk.star_alpha(0.7) < 1.0, "ดาวค่อย ๆ ชัดขึ้น")
+	check_eq(Dusk.star_alpha(1.0), 1.0, "มืดสุดดาวชัดเต็มที่")
+
+	var w: Node3D = (load("res://scenes/world/shop_world.tscn") as PackedScene).instantiate()
+	var town: Node3D = w.get_node("SnowTown")
+	for k: String in ["SkyStart", "SkyEnd"]:
+		var m: Node = town.get_node_or_null(k)
+		var want: Vector3 = a if k == "SkyStart" else b
+		check(m is Marker3D and (m as Node3D).position.is_equal_approx(want), "มาร์กเกอร์ %s อยู่ที่ %s" % [k, str(want)])
+	town.call("build")
+	var santa: Node3D = town.get("flying_santa")
+	check(santa != null and santa.get_node_or_null("Santa") != null, "มีซานต้านั่งบนเลื่อนบิน")
+	check(santa != null and santa.find_children("*", "CollisionShape3D", true, false).is_empty(), "เลื่อนบินไม่มีกล่องชน")
+	check(santa != null and santa.get_node_or_null("Sparkles") is CPUParticles3D, "มีประกายตามหลัง")
+	town.set("santa_time", 7.5)
+	town.call("_update_sky", 0.0)
+	check(santa != null and santa.visible and absf(santa.position.x) < 0.01 and absf(santa.position.y - 11.0) <= 0.61, "กลางทางลอยอยู่สูงประมาณ 11 เมตร")
+	town.set("santa_time", 20.0)
+	town.call("_update_sky", 0.0)
+	check(santa != null and not santa.visible, "ช่วงรอซ่อนเลื่อน")
+	# ดาว
+	var pts: Array[Vector3] = town.call("star_points")
+	check_eq(pts.size(), 160, "ดาว 160 ดวง")
+	var dome_ok: bool = true
+	for p: Vector3 in pts:
+		var elev: float = rad_to_deg(asin(p.y / p.length()))
+		if absf(p.length() - 45.0) > 0.01 or elev < 14.9 or elev > 85.1:
+			dome_ok = false
+	check(dome_ok, "ดาวอยู่บนโดมรัศมี 45 เมตร มุมเงย 15–85°")
+	check(pts == (town.call("star_points") as Array[Vector3]), "ตำแหน่งดาวเหมือนเดิมทุกครั้ง")
+	var stars: MultiMeshInstance3D = town.get("stars_node")
+	check(stars != null and stars.multimesh.instance_count == 160, "ดาวทั้งหมดอยู่ใน MultiMesh ชุดเดียว")
+	w.set_dusk(0.0)
+	town.call("_update_sky", 0.0)
+	check(stars != null and not stars.visible, "กลางวันซ่อนดาว")
+	w.set_dusk(1.0)
+	town.call("_update_sky", 0.0)
+	check(stars != null and stars.visible and is_equal_approx((stars.material_override as StandardMaterial3D).albedo_color.a, 1.0), "มืดสุดดาวชัดเต็มที่ในฉาก")
 	w.free()

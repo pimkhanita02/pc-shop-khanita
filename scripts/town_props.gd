@@ -573,7 +573,7 @@ static func reindeer(parent: Node3D, pos: Vector3) -> void:
 
 
 ## เลื่อนซานต้า + กวางเรนเดียร์ 4 ตัว ยาวรวม 7 เมตร หันหน้า +x
-static func sleigh(root: Node3D) -> void:
+static func sleigh(root: Node3D, solid: bool = true) -> void:
 	for z: float in [-0.5, 0.5]:
 		part(root, box_mesh(Vector3(2.8, 0.08, 0.1)), YELLOW, Vector3(-2.1, 0.08, z))
 		part(root, box_mesh(Vector3(0.6, 0.08, 0.1)), YELLOW, Vector3(-0.55, 0.28, z), Vector3(0, 0, 40))
@@ -594,7 +594,8 @@ static func sleigh(root: Node3D) -> void:
 		var b: Vector3 = Vector3(2.7, 1.15, z)
 		var rein: MeshInstance3D = part(root, box_mesh(Vector3(a.distance_to(b), 0.03, 0.03)), INK, (a + b) * 0.5)
 		rein.rotation.z = atan2(b.y - a.y, b.x - a.x)
-	box_collision(root, Vector3(7.0, 1.8, 1.8), Vector3(-0.3, 0.9, 0))
+	if solid:
+		box_collision(root, Vector3(7.0, 1.8, 1.8), Vector3(-0.3, 0.9, 0))
 
 
 ## กองของขวัญยักษ์ สูง 3.5 เมตร
@@ -635,3 +636,47 @@ static func mailbox(root: Node3D) -> void:
 	for l: Array in letters:
 		part(root, box_mesh(Vector3(0.32, 0.03, 0.22)), l[1], l[0], Vector3(0, l[2], 0))
 	box_collision(root, Vector3(0.9, 2.0, 0.7), Vector3(0, 1.0, 0))
+
+
+## ซานต้านั่งบนเลื่อน (ชุดแดง เคราขาว หมวกแดงพู่ขาว) หันหน้า +x
+static func santa(parent: Node3D, pos: Vector3) -> void:
+	var s: Node3D = Node3D.new()
+	s.name = "Santa"
+	s.position = pos
+	parent.add_child(s)
+	part(s, box_mesh(Vector3(0.55, 0.6, 0.6)), RED, Vector3(0, 0.3, 0))
+	part(s, box_mesh(Vector3(0.57, 0.1, 0.62)), INK, Vector3(0, 0.15, 0))
+	part(s, box_mesh(Vector3(0.12, 0.12, 0.12)), YELLOW, Vector3(0.29, 0.15, 0))
+	part(s, box_mesh(Vector3(0.1, 0.5, 0.08)), SNOW, Vector3(0.28, 0.35, 0))
+	part(s, sphere_mesh(0.22, 10, 6), Color("F5C9A8"), Vector3(0.02, 0.8, 0))
+	part(s, sphere_mesh(0.2, 8, 4), SNOW, Vector3(0.12, 0.66, 0))
+	for z: float in [-0.08, 0.08]:
+		part(s, sphere_mesh(0.03, 6, 3), INK, Vector3(0.21, 0.86, z))
+	part(s, cylinder_mesh(0.23, 0.23, 0.08, 10), SNOW, Vector3(0, 0.96, 0))
+	part(s, cylinder_mesh(0.0, 0.2, 0.4, 10), RED, Vector3(-0.08, 1.18, 0), Vector3(0, 0, 25))
+	part(s, sphere_mesh(0.07, 6, 3), SNOW, Vector3(-0.2, 1.36, 0))
+	for z: float in [-0.36, 0.36]:
+		part(s, box_mesh(Vector3(0.45, 0.14, 0.14)), RED, Vector3(0.25, 0.45, z), Vector3(0, 0, -20))
+		part(s, sphere_mesh(0.07, 6, 3), INK, Vector3(0.47, 0.38, z))
+
+
+## ประกายสีเหลืองเป็นทางตามหลัง (เรืองแสงเอง)
+static func sparkle_trail(parent: Node3D, pos: Vector3) -> CPUParticles3D:
+	var p: CPUParticles3D = CPUParticles3D.new()
+	p.name = "Sparkles"
+	p.position = pos
+	p.amount = 40
+	p.lifetime = 1.4
+	p.local_coords = false
+	p.mesh = sphere_mesh(0.08, 4, 2)
+	p.material_override = material(YELLOW, true)
+	p.direction = Vector3(0, -1, 0)
+	p.spread = 40.0
+	p.gravity = Vector3(0, -0.6, 0)
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.6
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.4
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	return p
