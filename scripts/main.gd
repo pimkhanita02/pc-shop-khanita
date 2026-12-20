@@ -601,3 +601,8 @@ func debug_game_over_csv() -> void:
 	for c: Node in get_children():
 		if c.has_method("save_csv_to"):
 			c.call("save_csv_to", ProjectSettings.globalize_path("user://csv_test"))
+
+
+## เงยกล้องขึ้นสุด (35°) เพื่อดูหิมะบนฟ้า (GDD 11.1.1, 11.2)
+func debug_look_up() -> void:
+	player.call("tilt_camera", deg_to_rad(90.0))

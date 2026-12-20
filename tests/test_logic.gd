@@ -449,7 +449,40 @@ func test_world_markers() -> void:
 		if not ((s as CollisionShape3D).shape is BoxShape3D):
 			all_box = false
 	check(all_box, "collision ในฉากโลกเป็น BoxShape3D ทั้งหมด")
+	# ร้านกลางหิมะ (GDD 11.1.1)
+	var snow: Node = w.find_child("Snowfall", true, false)
+	check(snow is CPUParticles3D, "มีหิมะตก Snowfall เป็น CPUParticles3D")
+	if snow is CPUParticles3D:
+		var sp: CPUParticles3D = snow
+		check(sp.emitting, "หิมะตกตลอด")
+		check(sp.amount <= 700, "เกล็ดหิมะไม่เกิน 700 (เว็บลื่น)")
+		check(sp.emission_shape == CPUParticles3D.EMISSION_SHAPE_RING, "ปล่อยหิมะเป็นวงแหวนรอบร้าน")
+		# มุมร้านอยู่ห่างจุดกลาง sqrt(6² + 4²) ≈ 7.21 เมตร วงในต้องเลยมุมร้าน หิมะจึงไม่ตกในร้าน
+		check(sp.emission_ring_inner_radius > Vector2(6, 4).length() + 0.5, "วงในของหิมะเลยมุมร้าน")
+	var ground: Node = w.find_child("SnowGround", true, false)
+	check(ground is MeshInstance3D, "มีพื้นหิมะ SnowGround")
+	if ground is MeshInstance3D:
+		check((ground as Node3D).position.y < 0.0, "พื้นหิมะต่ำกว่าพื้นร้าน")
+		check(ground.find_children("*", "CollisionShape3D", true, false).is_empty(), "พื้นหิมะไม่มีกล่องชน")
+	var inside: Node = w.find_child("SnowfallInside", true, false)
+	check(inside is CPUParticles3D, "มีหิมะตกในร้าน SnowfallInside")
+	if inside is CPUParticles3D and snow is CPUParticles3D:
+		var ip: CPUParticles3D = inside
+		check(ip.amount <= 150, "หิมะในร้านไม่เกิน 150 เกล็ด")
+		check(ip.amount + (snow as CPUParticles3D).amount <= 850, "เกล็ดหิมะรวมไม่เกิน 850")
+		check(ip.position.y > 3.2, "หิมะในร้านเริ่มเหนือผนัง (สูง 3.2 เมตร)")
+		check(ip.emission_box_extents.x <= 6.0 and ip.emission_box_extents.z <= 4.0, "หิมะในร้านปล่อยภายในขอบร้าน")
 	w.free()
+
+	# เงย/ก้มกล้อง (GDD 11.2)
+	var player_script: GDScript = load("res://scripts/player.gd")
+	check(is_equal_approx(player_script.view_pitch_deg(0.0), -20.0), "มุมกล้องเริ่มต้นก้ม 20°")
+	var up: float = player_script.tilted(0.0, deg_to_rad(200.0))
+	check(is_equal_approx(player_script.view_pitch_deg(up), 35.0), "เงยได้สูงสุด 35°")
+	var down: float = player_script.tilted(up, deg_to_rad(-300.0))
+	check(is_equal_approx(player_script.view_pitch_deg(down), -40.0), "ก้มได้สุด 40°")
+	var small: float = player_script.tilted(0.0, deg_to_rad(10.0))
+	check(is_equal_approx(player_script.view_pitch_deg(small), -10.0), "เงยทีละนิดได้ตามที่ลาก")
 
 
 # ---------- การซื้อชิ้นส่วนผ่าน GameState ----------
@@ -1141,7 +1174,7 @@ func test_score_csv() -> void:
 	check(bool(gs.score_history[2]["finished"]) and bool(gs.score_history[2]["won"]), "แถวสุดท้ายคือแถวจบเกมแบบชนะ")
 
 	var csv: String = ScoreCsv.make(gs.score_history)
-	check(csv.begins_with(ScoreCsv.BOM), "ไฟล์ขึ้นต้นด้วย BOM (Excel อ่านไทยได้)")
+	check_eq(csv.to_utf8_buffer().slice(0, 3).hex_encode(), "efbbbf", "ไฟล์ขึ้นต้นด้วยไบต์ BOM EF BB BF (Excel อ่านไทยได้)")
 	var lines: PackedStringArray = csv.trim_prefix(ScoreCsv.BOM).strip_edges().split("\r\n")
 	check_eq(lines.size(), 4, "หัวตาราง 1 บรรทัด + 3 แถว")
 	check_eq(lines[0], ",".join(PackedStringArray(ScoreRow.COLUMNS)), "หัวตารางตรงกับคอลัมน์ GDD 15.3 ตามลำดับ")

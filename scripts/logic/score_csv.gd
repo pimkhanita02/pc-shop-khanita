@@ -4,7 +4,8 @@ extends RefCounted
 ## สร้างไฟล์ CSV คะแนนของนักเรียน (GDD หัวข้อ 15.5.1) ตรรกะล้วน ไม่เรียก node หรือ autoload
 
 ## BOM นำหน้าไฟล์ ให้ Excel รู้ว่าเป็น UTF-8 (อ่านภาษาไทยได้)
-const BOM: String = "\uFEFF"
+## สร้างตอนรันด้วย String.chr เพราะตอน export สคริปต์ถูกบีบอัด แล้วตัวอักษร BOM ในข้อความหายไป
+static var BOM: String = String.chr(0xFEFF)
 const BAD_NAME_CHARS: Array[String] = ["\\", "/", ":", "*", "?", "\"", "<", ">", "|"]
 const FORMULA_STARTS: Array[String] = ["=", "+", "-", "@"]
 

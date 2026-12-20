@@ -2,7 +2,7 @@ extends CharacterBody3D
 
 ## ผู้เล่น (GDD หัวข้อ 11.2)
 ## WASD เดินตามทิศกล้อง 3.5 ม./วินาที หันตามทิศที่เดิน
-## คลิกขวาค้างแล้วลากเมาส์ = หมุนกล้อง, ลูกกลิ้ง = ซูม 2.5–6 ม. (ไม่จับเมาส์)
+## คลิกขวาค้างแล้วลากเมาส์ = หมุนกล้อง (ซ้าย-ขวา) และเงย/ก้ม (ขึ้น-ลง), ลูกกลิ้ง = ซูม 2.5–6 ม. (ไม่จับเมาส์)
 
 const WALK_SPEED: float = 3.5
 const TURN_SPEED: float = 12.0
@@ -11,6 +11,10 @@ const ZOOM_MAX: float = 6.0
 const ZOOM_START: float = 4.0
 const ZOOM_STEP: float = 0.4
 const MOUSE_SENSITIVITY: float = 0.006
+## มุมกล้องเทียบแนวนอน (องศา บวก = เงย) แขนกล้องก้มอยู่แล้ว 20° จึงเงย/ก้มที่ตัวกล้องเพิ่ม (GDD 11.2)
+const ARM_PITCH_DEG: float = -20.0
+const VIEW_PITCH_MAX_DEG: float = 35.0
+const VIEW_PITCH_MIN_DEG: float = -40.0
 const BOB_HEIGHT: float = 0.04
 const BOB_SPEED: float = 12.0
 
@@ -48,6 +52,7 @@ func place_at(marker: Node3D) -> void:
 	face_direction(forward)
 	camera_pivot.rotation.y = atan2(-forward.x, -forward.z)
 	spring_arm.spring_length = ZOOM_START
+	camera.rotation.x = 0.0
 
 
 ## หันตัวละครไปทางทิศที่กำหนด (โมเดลหันหน้าไปทาง +z)
@@ -56,11 +61,29 @@ func face_direction(dir: Vector3) -> void:
 		visual.rotation.y = atan2(dir.x, dir.z)
 
 
+## เงย (บวก) หรือก้ม (ลบ) มุมกล้อง หน่วยเรเดียน จำกัดตาม GDD 11.2
+func tilt_camera(amount: float) -> void:
+	camera.rotation.x = tilted(camera.rotation.x, amount)
+
+
+## มุมเอียงตัวกล้องใหม่ (เรเดียน) หลังเงย/ก้มเพิ่ม amount จำกัดให้มุมมองอยู่ใน -40° ถึง 35°
+static func tilted(current: float, amount: float) -> float:
+	return clampf(current + amount,
+		deg_to_rad(VIEW_PITCH_MIN_DEG - ARM_PITCH_DEG), deg_to_rad(VIEW_PITCH_MAX_DEG - ARM_PITCH_DEG))
+
+
+## มุมกล้องเทียบแนวนอน (องศา บวก = เงย) จากมุมเอียงตัวกล้อง
+static func view_pitch_deg(camera_tilt: float) -> float:
+	return ARM_PITCH_DEG + rad_to_deg(camera_tilt)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled:
 		return
 	if event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		camera_pivot.rotation.y -= (event as InputEventMouseMotion).relative.x * MOUSE_SENSITIVITY
+		var motion: InputEventMouseMotion = event
+		camera_pivot.rotation.y -= motion.relative.x * MOUSE_SENSITIVITY
+		tilt_camera(-motion.relative.y * MOUSE_SENSITIVITY)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		var mb: InputEventMouseButton = event
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
