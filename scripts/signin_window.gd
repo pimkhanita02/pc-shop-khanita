@@ -9,12 +9,15 @@ signal closed
 ## กด "เริ่มเล่น" แล้ว (info = PlayerInfo.make(...))
 signal confirmed(info: Dictionary)
 
-const WINDOW_SIZE: Vector2 = Vector2(620, 560)
+const WINDOW_SIZE: Vector2 = Vector2(620, 600)
 
 var room_edit: LineEdit
 var no_edit: LineEdit
 var nick_edit: LineEdit
 var start_button: Button
+## ตัวละครที่เลือก (รหัสจาก PlayerSkins)
+var skin: String = PlayerSkins.DEFAULT
+var skin_buttons: Dictionary = {}
 var _hints: Dictionary = {}
 
 
@@ -29,6 +32,7 @@ func _ready() -> void:
 	room_edit = _field(vbox, "room", "ห้อง", "เช่น ปวช.3/1", PlayerInfo.ROOM_MAX, "ตัวอักษร 1–20 ตัว")
 	no_edit = _field(vbox, "no", "เลขที่", "เช่น 12", 2, "ตัวเลข 1–99")
 	nick_edit = _field(vbox, "nick", "ชื่อเล่น", "เช่น ต้น", PlayerInfo.NICKNAME_MAX, "ตัวอักษร 1–30 ตัว")
+	_skin_row(vbox)
 
 	var spacer: Control = Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -78,6 +82,40 @@ func _field(parent: VBoxContainer, key: String, title: String, placeholder: Stri
 	return edit
 
 
+## แถวเลือกตัวละคร 4 ปุ่ม เลือกได้ทีละตัว (GDD 15.2)
+func _skin_row(parent: VBoxContainer) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "SkinRow"
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var t: Label = UIStyle.label("ตัวละคร", 22, UIStyle.INK, true)
+	t.custom_minimum_size = Vector2(110, 0)
+	row.add_child(t)
+	var group: ButtonGroup = ButtonGroup.new()
+	for id: String in PlayerSkins.IDS:
+		var b: Button = Button.new()
+		b.name = "Skin_" + id
+		b.text = PlayerSkins.display_name(id)
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 50)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 18)
+		UIStyle.make_toggle(b)
+		b.button_group = group
+		b.button_pressed = id == skin
+		b.pressed.connect(select_skin.bind(id))
+		row.add_child(b)
+		skin_buttons[id] = b
+
+
+## เลือกตัวละคร (ใช้กับปุ่ม debug และเทสต์)
+func select_skin(id: String) -> void:
+	skin = PlayerSkins.or_default(id)
+	var b: Button = skin_buttons.get(skin) as Button
+	if b != null and not b.button_pressed:
+		b.button_pressed = true
+
+
 ## ตรวจรูปแบบทุกช่อง ช่องที่กรอกแล้วแต่ผิดรูปแบบ คำอธิบายเป็นสีแดง
 func validate() -> bool:
 	_mark("room", room_edit.text, PlayerInfo.valid_room(room_edit.text))
@@ -105,7 +143,9 @@ func fill(room: String, student_no: String, nickname: String) -> void:
 func confirm() -> void:
 	if not validate():
 		return
-	confirmed.emit(PlayerInfo.make(room_edit.text, no_edit.text, nick_edit.text))
+	var info: Dictionary = PlayerInfo.make(room_edit.text, no_edit.text, nick_edit.text)
+	info["skin"] = skin
+	confirmed.emit(info)
 
 
 func close() -> void:

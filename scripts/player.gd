@@ -36,12 +36,40 @@ var _walking: bool = false
 func _ready() -> void:
 	spring_arm.spring_length = ZOOM_START
 	spring_arm.add_excluded_object(get_rid())
+	_setup_anim()
+
+
+func _setup_anim() -> void:
 	_anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _anim != null:
 		for anim_name: String in ["idle", "walk"]:
 			if _anim.has_animation(anim_name):
 				_anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 	_play_anim("idle")
+
+
+## เปลี่ยนโมเดลตามตัวละครที่เลือก (GDD 15.2) รหัสไม่รู้จักหรือไฟล์หาย → ช่างคอม
+func set_skin(skin_id: String) -> void:
+	var path: String = PlayerSkins.model_path(skin_id)
+	if not ResourceLoader.exists(path):
+		push_warning("ไม่พบโมเดลตัวละคร %s ใช้ช่างคอมแทน" % path)
+		path = PlayerSkins.model_path(PlayerSkins.DEFAULT)
+	var vis: Node3D = get_node("Visual") as Node3D
+	var old: Node3D = vis.get_node_or_null("Model") as Node3D
+	if old != null and old.scene_file_path == path:
+		return
+	var scene: PackedScene = load(path) as PackedScene
+	if scene == null:
+		return
+	var new_model: Node3D = scene.instantiate() as Node3D
+	new_model.name = "Model"
+	if old != null:
+		old.name = "OldModel"
+		vis.remove_child(old)
+		old.queue_free()
+	vis.add_child(new_model)
+	model = new_model
+	_setup_anim()
 
 
 ## วางผู้เล่นที่ Marker3D: หันตามทิศหน้าของมาร์กเกอร์ (-z) และกล้องอยู่ด้านหลัง

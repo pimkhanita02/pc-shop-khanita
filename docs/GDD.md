@@ -319,7 +319,10 @@
 | Game-Asset/Model/furniture/generator.glb | 1.0 × 1.2 × 0.7 | เครื่องปั่นไฟ มีแผงหน้าปัด ไฟสถานะ และปุ่มใหญ่ด้านหน้า |
 | Game-Asset/Model/pc/pc_office.glb | 0.2 × 0.45 × 0.45 | เครื่องทำงาน เคสเรียบสีเทาอ่อน |
 | Game-Asset/Model/pc/pc_gaming.glb | 0.22 × 0.48 × 0.48 | เครื่องเล่นเกม เคสดำ ฝาข้างใส มีไฟสี |
-| Game-Asset/Model/characters/player.glb | สูง 1.75 | ช่างคอม เสื้อช็อป |
+| Game-Asset/Model/characters/player.glb | สูง 1.75 | ช่างคอม เสื้อช็อป (ตัวผู้เล่นค่าเริ่มต้น) |
+| Game-Asset/newModel/GreenDinosaur.glb | สูง 1.75 | ตัวผู้เล่นให้เลือก: ไดโนเสาร์สีเขียว (ดาวน์โหลดจาก repo เวิร์กชอป มีท่า idle, walk) |
+| Game-Asset/newModel/MinerMan.glb | สูง 1.75 | ตัวผู้เล่นให้เลือก: นักขุดแร่ (มีท่า idle, walk) |
+| Game-Asset/newModel/SpiderBoy.glb | สูง 1.75 | ตัวผู้เล่นให้เลือก: ฮีโร่ชุดแดง (มีท่า idle, walk) |
 | Game-Asset/Model/characters/npc_student.glb | สูง 1.65 | ลูกค้านักเรียน |
 | Game-Asset/Model/characters/npc_office.glb | สูง 1.72 | ลูกค้าพนักงานออฟฟิศ |
 | Game-Asset/Model/characters/npc_gamer.glb | สูง 1.70 | ลูกค้าเกมเมอร์ |
@@ -442,6 +445,17 @@
 - **ห้ามถามชื่อ-นามสกุลจริง เลขประจำตัวประชาชน หรือรหัสนักเรียน** ครูจับคู่ห้อง+เลขที่กับรายชื่อของตัวเอง
 - สร้าง **รหัสรอบเล่น (session_id)** แบบสุ่มตอนกดเริ่มเล่น (รูปแบบ UUID) ใช้แยกว่าแถวไหนมาจากการเล่นรอบเดียวกัน
 - ข้อมูลผู้เล่นและ session_id เก็บในเซฟ กด "เล่นต่อ" ไม่ต้องลงชื่อใหม่
+- **เลือกตัวละคร:** ใต้ช่องชื่อเล่นมีแถว "ตัวละคร" ปุ่มเลือก 4 ตัว (เลือกได้ทีละตัว ค่าเริ่มต้น "ช่างคอม")
+
+  | รหัส | ชื่อบนปุ่ม | โมเดล |
+  |---|---|---|
+  | `default` | ช่างคอม | `Game-Asset/Model/characters/player.glb` |
+  | `dino` | ไดโนเสาร์ | `Game-Asset/newModel/GreenDinosaur.glb` |
+  | `miner` | นักขุดแร่ | `Game-Asset/newModel/MinerMan.glb` |
+  | `hero` | ฮีโร่แดง | `Game-Asset/newModel/SpiderBoy.glb` |
+
+  - เก็บในเซฟ (`player_skin`) กด "เล่นต่อ" ได้ตัวเดิม รหัสที่ไม่รู้จักหรือไฟล์หาย → ใช้ช่างคอม
+  - **ไม่ส่งให้ครู** (ไม่มีคอลัมน์นี้ในตาราง scores) รายการตัวละครอยู่ใน `scripts/logic/player_skins.gd`
 
 ### 15.3 ข้อมูลที่ส่ง (1 แถวต่อ 1 วันในเกม)
 

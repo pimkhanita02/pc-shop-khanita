@@ -161,3 +161,9 @@ func debug_signin_invalid() -> void:
 func debug_signin() -> void:
 	open_signin()
 	signin.fill("ปวช.3/1", "12", "ต้น")
+
+
+## หน้าลงชื่อ กรอกครบ และเลือกตัวละครไดโนเสาร์
+func debug_signin_skin() -> void:
+	debug_signin()
+	signin.select_skin("dino")

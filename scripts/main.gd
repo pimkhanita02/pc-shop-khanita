@@ -60,6 +60,7 @@ func _ready() -> void:
 func _enter_shop() -> void:
 	world.set_shelf_count(GameState.shelf_count())
 	world.set_sign_visible(bool(GameState.upgrades["shop_sign"]))
+	player.call("set_skin", GameState.player_skin)
 	player.place_at(world.get_marker("PlayerSpawn"))
 	update_desk_models()
 	update_shelf_models()
@@ -628,3 +629,22 @@ func _debug_place_player(pos: Vector3, facing: Vector3) -> void:
 	m.look_at(pos + facing, Vector3.UP)
 	player.place_at(m)
 	m.queue_free()
+
+
+## ตัวผู้เล่นเป็นตัวละครที่เลือกได้ (GDD 15.2) ใช้ถ่ายภาพตรวจ
+func debug_skin_dino() -> void:
+	_debug_skin("dino")
+
+
+func debug_skin_miner() -> void:
+	_debug_skin("miner")
+
+
+func debug_skin_hero() -> void:
+	_debug_skin("hero")
+
+
+func _debug_skin(id: String) -> void:
+	GameState.player_skin = id
+	player.call("set_skin", id)
+	player.call("tilt_camera", deg_to_rad(-8.0))

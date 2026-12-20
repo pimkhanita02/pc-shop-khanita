@@ -51,6 +51,7 @@ func _initialize() -> void:
 	test_sound()
 	test_score_csv()
 	test_snow_town()
+	test_player_skins()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -1281,3 +1282,84 @@ func test_snow_town() -> void:
 	check(not blocked, "ช่องประตูร้านเดินผ่านได้")
 	check(w.get_node_or_null("SnowTown") != null, "ฉากโลกมีเมืองหิมะ SnowTown")
 	w.free()
+
+
+# ---------- เลือกตัวละครผู้เล่น (GDD 15.2) ----------
+func test_player_skins() -> void:
+	print("เลือกตัวละครผู้เล่น")
+	check_eq(PlayerSkins.IDS.size(), 4, "มีตัวละคร 4 ตัว")
+	check_eq(PlayerSkins.DEFAULT, "default", "ค่าเริ่มต้นเป็นช่างคอม")
+	var names: Dictionary = {"default": "ช่างคอม", "dino": "ไดโนเสาร์", "miner": "นักขุดแร่", "hero": "ฮีโร่แดง"}
+	var paths: Dictionary = {
+		"default": "res://Game-Asset/Model/characters/player.glb",
+		"dino": "res://Game-Asset/newModel/GreenDinosaur.glb",
+		"miner": "res://Game-Asset/newModel/MinerMan.glb",
+		"hero": "res://Game-Asset/newModel/SpiderBoy.glb",
+	}
+	for id: String in names:
+		check_eq(PlayerSkins.display_name(id), names[id], "ชื่อบนปุ่ม %s" % id)
+		check_eq(PlayerSkins.model_path(id), paths[id], "โมเดลของ %s" % id)
+		check(ResourceLoader.exists(paths[id]), "ไฟล์โมเดล %s มีอยู่" % paths[id])
+		var m: Node = (load(paths[id]) as PackedScene).instantiate()
+		var ap: AnimationPlayer = m.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		check(ap != null and ap.has_animation("idle") and ap.has_animation("walk"), "%s มีท่า idle และ walk" % id)
+		m.free()
+	check_eq(PlayerSkins.or_default("alien"), "default", "รหัสไม่รู้จัก → ช่างคอม")
+	check_eq(PlayerSkins.or_default(5), "default", "ไม่ใช่ข้อความ → ช่างคอม")
+	check_eq(PlayerSkins.model_path("alien"), paths["default"], "รหัสไม่รู้จักใช้โมเดลช่างคอม")
+
+	# GameState: เก็บตัวละคร ไม่ส่งให้ครู เซฟ/โหลดได้
+	var gs: Node = root.get_node("GameState")
+	gs.start_session(PlayerInfo.make("ปวช.3/1", "12", "ต้น").merged({"skin": "hero"}))
+	check_eq(gs.player_skin, "hero", "เริ่มเล่นด้วยตัวละครที่เลือก")
+	check(not gs.player.has("skin"), "ข้อมูลผู้เล่นที่ส่งครูไม่มีตัวละคร")
+	var leaked: bool = false
+	for r: Variant in gs.score_rows_for({"result": "win"}):
+		if r is Dictionary and ((r as Dictionary).has("skin") or (r as Dictionary).has("player_skin")):
+			leaked = true
+	check(not leaked, "แถวคะแนนไม่มีคอลัมน์ตัวละคร")
+	var d: Dictionary = gs.to_save_dict()
+	check_eq(d.get("player_skin"), "hero", "เซฟเก็บตัวละคร")
+	gs.new_game()
+	check_eq(gs.player_skin, "default", "เริ่มเกมใหม่กลับเป็นช่างคอม")
+	gs.apply_save_dict(d)
+	check_eq(gs.player_skin, "hero", "เล่นต่อได้ตัวละครเดิม")
+	d["player_skin"] = "alien"
+	gs.apply_save_dict(d)
+	check_eq(gs.player_skin, "default", "เซฟมีรหัสแปลก → ช่างคอม")
+	d.erase("player_skin")
+	gs.apply_save_dict(d)
+	check_eq(gs.player_skin, "default", "เซฟเก่าไม่มีตัวละคร → ช่างคอม")
+	gs.start_session(PlayerInfo.make("ปวช.3/1", "12", "ต้น"))
+	check_eq(gs.player_skin, "default", "ไม่ได้เลือก → ช่างคอม")
+	gs.new_game()
+
+	# ผู้เล่นเปลี่ยนโมเดลได้ ท่าเดินยังทำงาน
+	var p: CharacterBody3D = (load("res://scenes/player/player.tscn") as PackedScene).instantiate()
+	root.add_child(p)
+	p.call("set_skin", "dino")
+	var model: Node3D = p.get_node("Visual/Model")
+	check(model != null and model.scene_file_path == paths["dino"], "ผู้เล่นเปลี่ยนเป็นโมเดลไดโนเสาร์")
+	check_eq(p.get_node("Visual").get_child_count(), 1, "โมเดลเก่าถูกเอาออก")
+	var ap2: AnimationPlayer = p.get("_anim")
+	check(ap2 != null and ap2.current_animation == "idle", "โมเดลใหม่เล่นท่า idle")
+	p.call("set_skin", "alien")
+	check_eq((p.get_node("Visual/Model") as Node).scene_file_path, paths["default"], "รหัสแปลก → กลับเป็นช่างคอม")
+	p.free()
+
+	# หน้าลงชื่อ: ปุ่มเลือก 4 ตัว ค่าเริ่มต้นช่างคอม ส่งตัวที่เลือกไปด้วย
+	var sw: CanvasLayer = (load("res://scenes/ui/signin_window.tscn") as PackedScene).instantiate()
+	root.add_child(sw)
+	if (sw.get("skin_buttons") as Dictionary).is_empty():
+		sw.call("_ready")
+	check_eq((sw.get("skin_buttons") as Dictionary).size(), 4, "หน้าลงชื่อมีปุ่มตัวละคร 4 ปุ่ม")
+	check_eq(sw.get("skin"), "default", "หน้าลงชื่อเริ่มที่ช่างคอม")
+	var got: Array = []
+	sw.confirmed.connect(func(info: Dictionary) -> void: got.append(info))
+	sw.fill("ปวช.3/1", "12", "ต้น")
+	sw.select_skin("miner")
+	check(((sw.get("skin_buttons") as Dictionary)["miner"] as Button).button_pressed, "ปุ่มนักขุดแร่ถูกกดอยู่")
+	check(not ((sw.get("skin_buttons") as Dictionary)["default"] as Button).button_pressed, "เลือกได้ทีละตัว")
+	sw.confirm()
+	check(got.size() == 1 and (got[0] as Dictionary).get("skin") == "miner", "กดเริ่มเล่นส่งตัวละครที่เลือก")
+	sw.free()

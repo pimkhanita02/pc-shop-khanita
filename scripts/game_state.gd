@@ -53,6 +53,8 @@ var last_summary: Dictionary = {}
 var player: Dictionary = {}
 ## รหัสรอบเล่น (UUID) สร้างตอนกด "เริ่มเล่น"
 var session_id: String = ""
+## ตัวละครที่เลือกในหน้าลงชื่อ (GDD 15.2) รหัสจาก PlayerSkins เก็บในเซฟ ไม่ส่งให้ครู
+var player_skin: String = PlayerSkins.DEFAULT
 ## เวลาเล่นจริงรวม (วินาที) ไม่นับตอนหยุดเกม
 var play_seconds: float = 0.0
 ## แถวคะแนนทุกแถวของรอบเล่นนี้ ใช้ดาวน์โหลด CSV ตอนจบเกม (GDD 15.5.1) เก็บในเซฟ ล้างเมื่อเริ่มเกมใหม่
@@ -95,15 +97,19 @@ func new_game() -> void:
 	last_summary = {}
 	player = {}
 	session_id = ""
+	player_skin = PlayerSkins.DEFAULT
 	play_seconds = 0.0
 	score_history = []
 	# pending_scores ไม่ล้าง: แถวที่ยังส่งไม่ได้ของรอบก่อนยังต้องส่งต่อ
 
 
 ## เริ่มเกมใหม่จากหน้าลงชื่อ: เก็บข้อมูลผู้เล่น สร้างรหัสรอบเล่น เริ่มนับเวลาเล่น
+## info มี room, student_no, nickname และ skin (ตัวละคร ไม่ใส่ก็ได้ = ช่างคอม)
 func start_session(info: Dictionary) -> void:
 	new_game()
 	player = info.duplicate()
+	player_skin = PlayerSkins.or_default(player.get("skin", PlayerSkins.DEFAULT))
+	player.erase("skin")
 	session_id = PlayerInfo.new_uuid(rng)
 	play_seconds = 0.0
 
@@ -245,6 +251,7 @@ func to_save_dict() -> Dictionary:
 		},
 		"player": player.duplicate(),
 		"session_id": session_id,
+		"player_skin": player_skin,
 		"play_seconds": play_seconds,
 		"score_history": score_history.duplicate(true),
 		"pending_scores": pending_scores.duplicate(true),
@@ -306,6 +313,7 @@ func apply_save_dict(d: Dictionary) -> bool:
 		"nickname": String(pl.get("nickname", "")),
 	}
 	session_id = String(d.get("session_id", ""))
+	player_skin = PlayerSkins.or_default(d.get("player_skin", PlayerSkins.DEFAULT))
 	play_seconds = maxf(float(d.get("play_seconds", 0.0)), 0.0)
 	score_history = _rows_from(d.get("score_history", []))
 	pending_scores = _rows_from(d.get("pending_scores", []))
