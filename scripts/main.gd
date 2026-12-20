@@ -85,6 +85,8 @@ func _process(delta: float) -> void:
 		# ไฟเพิ่งดับ / ไฟเพิ่งมา (เสียงเฉพาะตอนเปลี่ยนสถานะ)
 		Sound.play_sfx("blackout" if GameState.is_blackout() else "power_on")
 		_apply_blackout(GameState.is_blackout())
+	# ฟ้าค่อย ๆ มืดตามเวลาที่เหลือ (GDD 11.1.3)
+	world.set_dusk(Dusk.amount(GameState.time_left, GameState.DAY_SECONDS))
 	_refresh_hud()
 	_update_interaction()
 
@@ -648,3 +650,29 @@ func _debug_skin(id: String) -> void:
 	GameState.player_skin = id
 	player.call("set_skin", id)
 	player.call("tilt_camera", deg_to_rad(-8.0))
+
+
+## ตลาดนัดคริสต์มาสตอนใกล้หมดเวลา (ฟ้ามืด) GDD 11.1.3
+func debug_night_market() -> void:
+	GameState.time_left = 15.0
+	_debug_place_player(Vector3(0.5, 0, 6.6), Vector3(0, 0, 1))
+	player.call("tilt_camera", deg_to_rad(10.0))
+
+
+## หมู่บ้านซานต้า (ฟ้าเริ่มมืด)
+func debug_santa_village() -> void:
+	GameState.time_left = 90.0
+	_debug_place_player(Vector3(-20.5, 0, 5.5), Vector3(-1, 0, -0.75))
+	player.call("tilt_camera", deg_to_rad(8.0))
+
+
+## ลานสเก็ตและม้าหมุน (ฟ้ามืดกลาง ๆ)
+func debug_ice_rink() -> void:
+	GameState.time_left = 60.0
+	_debug_place_player(Vector3(21.0, 0, 7.0), Vector3(0.8, 0, -1))
+	player.call("tilt_camera", deg_to_rad(10.0))
+
+
+## ในร้านตอนมืดสุด (ตรวจว่ายังมองเห็นชัด)
+func debug_dusk_inside() -> void:
+	GameState.time_left = 8.0

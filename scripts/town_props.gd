@@ -204,7 +204,7 @@ static func christmas_tree(root: Node3D, size: float, bulbs: Array) -> void:
 
 
 ## ตุ๊กตาหิมะ ผ้าพันคอแดง หมวกสีม่วงเข้ม
-static func snowman(root: Node3D) -> void:
+static func snowman(root: Node3D, solid: bool = true) -> void:
 	part(root, sphere_mesh(0.55, 12, 8), SNOW, Vector3(0, 0.5, 0))
 	part(root, sphere_mesh(0.4, 12, 8), SNOW, Vector3(0, 1.25, 0))
 	part(root, sphere_mesh(0.28, 12, 8), SNOW, Vector3(0, 1.82, 0))
@@ -218,7 +218,8 @@ static func snowman(root: Node3D) -> void:
 	part(root, cylinder_mesh(0.3, 0.3, 0.05, 12), INK, Vector3(0, 2.06, 0))
 	part(root, cylinder_mesh(0.18, 0.18, 0.35, 12), INK, Vector3(0, 2.25, 0))
 	part(root, cylinder_mesh(0.185, 0.185, 0.07, 12), RED, Vector3(0, 2.13, 0))
-	box_collision(root, Vector3(1.1, 2.2, 1.1), Vector3(0, 1.1, 0))
+	if solid:
+		box_collision(root, Vector3(1.1, 2.2, 1.1), Vector3(0, 1.1, 0))
 
 
 ## เสาไฟถนนลายลูกกวาดแดงขาว โคมเรืองแสง
@@ -359,3 +360,278 @@ static func train() -> Node3D:
 	part(t, box_mesh(Vector3(0.62, 0.62, 0.12)), YELLOW, Vector3(-9.8 + 0.4, 2.4, 0))
 	part(t, box_mesh(Vector3(0.45, 0.45, 0.45)), MINT, Vector3(-9.8 - 0.5, 2.32, 0.2))
 	return t
+
+
+# ---------- ตลาดนัดคริสต์มาสกลางคืน หมู่บ้านซานต้า (GDD หัวข้อ 11.1.3) ----------
+
+const FONT_PATH: String = "res://Game-Asset/Font/Sarabun-Bold.ttf"
+const REINDEER: Color = Color("A0714F")
+const SACK: Color = Color("8A5A3C")
+const ICE: Color = Color("DDF1FB")
+const ELF_GREEN: Color = Color("5CC98A")
+static var _font: Font = null
+
+
+## ป้ายตัวหนังสือไทย (Label3D ตั้งฟอนต์เอง) ด้านหน้าหัน +z เรืองแสงเอง (ไม่ขึ้นกับแสงอาทิตย์)
+static func sign_label(parent: Node3D, text: String, pos: Vector3, font_size: int = 64, color: Color = INK) -> Label3D:
+	if _font == null and ResourceLoader.exists(FONT_PATH):
+		_font = load(FONT_PATH) as Font
+	var l: Label3D = Label3D.new()
+	l.text = text
+	if _font != null:
+		l.font = _font
+	l.font_size = font_size
+	l.pixel_size = 0.005
+	l.modulate = color
+	l.outline_size = 0
+	l.double_sided = false
+	l.position = pos
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(l)
+	return l
+
+
+## ควันลอยขึ้นจากปล่อง
+static func smoke(parent: Node3D, pos: Vector3, amount: int = 24, size: float = 0.16) -> CPUParticles3D:
+	var s: CPUParticles3D = CPUParticles3D.new()
+	s.name = "Smoke"
+	s.position = pos
+	s.amount = amount
+	s.lifetime = 2.0
+	s.local_coords = false
+	s.mesh = sphere_mesh(size, 6, 3)
+	s.material_override = material(Color("EEF1F5"))
+	s.direction = Vector3(0, 1, 0)
+	s.spread = 15.0
+	s.gravity = Vector3(0.15, 0.4, 0)
+	s.initial_velocity_min = 0.6
+	s.initial_velocity_max = 1.0
+	s.scale_amount_min = 0.8
+	s.scale_amount_max = 2.2
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(s)
+	return s
+
+
+## ซุ้มขายของ กว้าง 2.4 ลึก 1.6 สูง 3 เมตร หน้าซุ้มหัน +z หลังคาผ้าลายทาง ป้ายชื่อ ของบนเคาน์เตอร์
+static func stall(root: Node3D, roof: Color, title: String, goods: Array, bulbs: Array) -> void:
+	part(root, box_mesh(Vector3(2.4, 1.0, 0.7)), WOOD, Vector3(0, 0.5, 0.45))
+	part(root, box_mesh(Vector3(2.42, 0.22, 0.72)), roof, Vector3(0, 0.75, 0.46))
+	part(root, box_mesh(Vector3(2.5, 0.08, 0.8)), WOOD_DARK, Vector3(0, 1.04, 0.45))
+	part(root, box_mesh(Vector3(2.4, 2.4, 0.1)), CREAM, Vector3(0, 1.2, -0.75))
+	for x: float in [-1.15, 1.15]:
+		for z: float in [-0.75, 0.75]:
+			part(root, box_mesh(Vector3(0.1, 2.6, 0.1)), WOOD_DARK, Vector3(x, 1.3, z))
+	# หลังคาผ้าลายทาง ลาดลงไปทางหน้าซุ้ม
+	for i: int in 6:
+		var x: float = -1.25 + 0.5 * i
+		part(root, box_mesh(Vector3(0.5, 0.06, 2.1)), roof if i % 2 == 0 else CREAM, Vector3(x, 2.78, 0.05), Vector3(15, 0, 0))
+		part(root, box_mesh(Vector3(0.5, 0.26, 0.04)), CREAM if i % 2 == 0 else roof, Vector3(x, 2.4, 1.08))
+	# ป้ายชื่อร้าน
+	part(root, box_mesh(Vector3(2.0, 0.5, 0.08)), CREAM, Vector3(0, 3.35, -0.8))
+	part(root, box_mesh(Vector3(2.08, 0.58, 0.06)), roof, Vector3(0, 3.35, -0.84))
+	sign_label(root, title, Vector3(0, 3.35, -0.75), 56)
+	# ของวางบนเคาน์เตอร์
+	for i: int in goods.size():
+		var x: float = -0.9 + 1.8 * float(i) / float(maxi(goods.size() - 1, 1))
+		var c: Color = goods[i]
+		if i % 2 == 0:
+			part(root, box_mesh(Vector3(0.26, 0.22, 0.26)), c, Vector3(x, 1.19, 0.45))
+		else:
+			part(root, sphere_mesh(0.14, 8, 4), c, Vector3(x, 1.22, 0.45))
+	box_collision(root, Vector3(2.4, 2.6, 1.6), Vector3(0, 1.3, 0))
+	bulb_line(bulbs, Vector3(-1.2, 2.5, 1.12), Vector3(1.2, 2.5, 1.12), 8, 0.08)
+	bulb_line(bulbs, Vector3(-1.05, 3.68, -0.78), Vector3(1.05, 3.68, -0.78), 6)
+
+
+## ลานสเก็ตน้ำแข็ง width × depth เมตร ขอบเตี้ยมีกล่องชน (เดินเข้าลานไม่ได้)
+static func ice_rink(root: Node3D, width: float, depth: float, bulbs: Array) -> void:
+	part(root, box_mesh(Vector3(width, 0.06, depth)), ICE, Vector3(0, 0.03, 0))
+	var sides: Array = [
+		[Vector3(0, 0, -depth * 0.5), Vector3(width + 0.2, 0.6, 0.2)],
+		[Vector3(0, 0, depth * 0.5), Vector3(width + 0.2, 0.6, 0.2)],
+		[Vector3(-width * 0.5, 0, 0), Vector3(0.2, 0.6, depth + 0.2)],
+		[Vector3(width * 0.5, 0, 0), Vector3(0.2, 0.6, depth + 0.2)],
+	]
+	for s: Array in sides:
+		var p: Vector3 = s[0]
+		var size: Vector3 = s[1]
+		part(root, box_mesh(size), CREAM, p + Vector3(0, 0.3, 0))
+		part(root, box_mesh(Vector3(size.x + 0.04, 0.1, size.z + 0.04)), RED, p + Vector3(0, 0.62, 0))
+		box_collision(root, size, p + Vector3(0, 0.3, 0))
+	var hw: float = width * 0.5
+	var hd: float = depth * 0.5
+	var corners: Array[Vector3] = [Vector3(-hw, 0.72, -hd), Vector3(hw, 0.72, -hd), Vector3(hw, 0.72, hd), Vector3(-hw, 0.72, hd)]
+	for i: int in 4:
+		var a: Vector3 = corners[i]
+		var b: Vector3 = corners[(i + 1) % 4]
+		bulb_line(bulbs, a, b, maxi(int(a.distance_to(b) / 0.9), 2))
+
+
+## ม้าหมุน รัศมี 3 เมตร คืนค่า [ส่วนที่หมุน, ม้า 6 ตัว] (หลังคาและเสากลางอยู่กับที่ ไฟประดับจึงอยู่กับที่)
+static func carousel(root: Node3D, bulbs: Array) -> Array:
+	part(root, cylinder_mesh(3.0, 3.0, 0.3, 16), PINK, Vector3(0, 0.15, 0))
+	part(root, cylinder_mesh(3.05, 3.05, 0.08, 16), YELLOW, Vector3(0, 0.3, 0))
+	for i: int in 7:
+		part(root, cylinder_mesh(0.35, 0.35, 0.45, 10), RED if i % 2 == 0 else SNOW, Vector3(0, 0.55 + i * 0.45, 0))
+	part(root, cylinder_mesh(0.0, 3.3, 1.1, 16), RED, Vector3(0, 3.65, 0))
+	part(root, cylinder_mesh(0.0, 2.2, 0.9, 16), SNOW, Vector3(0, 3.95, 0))
+	part(root, sphere_mesh(0.25, 8, 4), YELLOW, Vector3(0, 4.5, 0), Vector3.ZERO, true)
+	for i: int in 16:
+		var a: float = TAU * float(i) / 16.0
+		var p: Vector3 = Vector3(cos(a) * 3.2, 2.95, sin(a) * 3.2)
+		var v: MeshInstance3D = part(root, box_mesh(Vector3(1.25, 0.3, 0.05)), CREAM if i % 2 == 0 else BLUE, p)
+		v.rotation.y = -a + PI * 0.5
+	for i: int in 24:
+		var a: float = TAU * float(i) / 24.0
+		bulbs.append(Vector3(cos(a) * 3.3, 3.13, sin(a) * 3.3))
+	for i: int in 12:
+		var a: float = TAU * float(i) / 12.0
+		bulbs.append(Vector3(cos(a) * 1.6, 3.95, sin(a) * 1.6))
+	var spinner: Node3D = Node3D.new()
+	spinner.name = "Spinner"
+	root.add_child(spinner)
+	part(spinner, cylinder_mesh(2.9, 2.9, 0.08, 16), CREAM, Vector3(0, 0.36, 0))
+	var horses: Array = []
+	var colors: Array[Color] = [CREAM, PINK, PASTEL_BLUE, MINT, YELLOW, SNOW]
+	for i: int in 6:
+		var a: float = TAU * float(i) / 6.0
+		var p: Vector3 = Vector3(cos(a) * 2.2, 0, sin(a) * 2.2)
+		part(spinner, cylinder_mesh(0.04, 0.04, 2.6, 6), YELLOW, p + Vector3(0, 1.7, 0))
+		var h: Node3D = Node3D.new()
+		h.position = p + Vector3(0, 1.0, 0)
+		h.rotation.y = -a  # หันตามทิศที่หมุน
+		spinner.add_child(h)
+		var c: Color = colors[i]
+		part(h, box_mesh(Vector3(0.3, 0.32, 0.85)), c, Vector3.ZERO)
+		part(h, box_mesh(Vector3(0.2, 0.42, 0.2)), c, Vector3(0, 0.25, 0.4), Vector3(-25, 0, 0))
+		part(h, box_mesh(Vector3(0.2, 0.2, 0.36)), c, Vector3(0, 0.45, 0.55))
+		part(h, box_mesh(Vector3(0.06, 0.3, 0.3)), RED, Vector3(0, 0.38, 0.28))
+		part(h, box_mesh(Vector3(0.32, 0.08, 0.3)), RED, Vector3(0, 0.19, -0.05))
+		for lx: float in [-0.1, 0.1]:
+			for lz: float in [-0.3, 0.3]:
+				part(h, box_mesh(Vector3(0.07, 0.4, 0.07)), c, Vector3(lx, -0.32, lz), Vector3(20 if lz > 0 else -20, 0, 0))
+		horses.append(h)
+	box_collision(root, Vector3(4.6, 3.0, 4.6), Vector3(0, 1.5, 0))
+	return [spinner, horses]
+
+
+## โรงงานของเล่นซานต้า 9 × 6 เมตร หน้าหัน +z หลังคาฟันเลื่อย ปล่องมีควัน
+static func toy_factory(root: Node3D, bulbs: Array) -> void:
+	part(root, box_mesh(Vector3(9.0, 4.0, 6.0)), RED, Vector3(0, 2.0, 0))
+	part(root, box_mesh(Vector3(9.1, 0.25, 6.1)), YELLOW, Vector3(0, 4.05, 0))
+	for x: float in [-3.0, 0.0, 3.0]:
+		part(root, prism_mesh(Vector3(3.0, 1.4, 6.2)), SNOW, Vector3(x, 4.85, 0))
+	for i: int in 4:
+		part(root, cylinder_mesh(0.38, 0.38, 0.5, 10), RED if i % 2 == 0 else SNOW, Vector3(3.2, 4.5 + i * 0.5, -1.8))
+	smoke(root, Vector3(3.2, 6.4, -1.8), 20, 0.22)
+	# ประตูใหญ่ ป้าย หน้าต่างเปิดไฟ
+	part(root, box_mesh(Vector3(2.4, 2.8, 0.12)), YELLOW, Vector3(0, 1.4, 3.02))
+	part(root, box_mesh(Vector3(2.1, 2.6, 0.14)), WOOD_DARK, Vector3(0, 1.3, 3.04))
+	part(root, box_mesh(Vector3(0.06, 2.6, 0.16)), WOOD, Vector3(0, 1.3, 3.06))
+	part(root, box_mesh(Vector3(4.6, 0.7, 0.1)), CREAM, Vector3(0, 3.35, 3.04))
+	sign_label(root, "โรงงานของเล่นซานต้า", Vector3(0, 3.35, 3.1), 72)
+	for x: float in [-3.6, -2.2, 2.2, 3.6]:
+		part(root, box_mesh(Vector3(1.0, 1.0, 0.06)), WINDOW_LIGHT, Vector3(x, 1.8, 3.02), Vector3.ZERO, true)
+		part(root, box_mesh(Vector3(1.14, 0.1, 0.14)), SNOW, Vector3(x, 1.25, 3.05))
+	for x: float in [-4.4, 4.4]:
+		part(root, torus_mesh(0.22, 0.4), YELLOW, Vector3(x * 0.82, 3.35, 3.06), Vector3(90, 0, 0))
+		for i: int in 8:
+			part(root, cylinder_mesh(0.14, 0.14, 0.5, 8), RED if i % 2 == 0 else SNOW, Vector3(x + signf(x) * 0.2, 0.25 + i * 0.5, 3.1))
+	# ของเล่นหน้าโรงงาน
+	part(root, box_mesh(Vector3(0.5, 0.5, 0.5)), BLUE, Vector3(-2.8, 0.25, 4.0))
+	part(root, box_mesh(Vector3(0.4, 0.4, 0.4)), YELLOW, Vector3(-2.75, 0.7, 4.0), Vector3(0, 20, 0))
+	part(root, box_mesh(Vector3(0.3, 0.3, 0.3)), MINT, Vector3(-2.8, 1.05, 4.0), Vector3(0, 40, 0))
+	part(root, sphere_mesh(0.35, 10, 6), PINK, Vector3(2.6, 0.35, 4.1))
+	part(root, sphere_mesh(0.3, 8, 4), SACK, Vector3(3.6, 0.3, 3.9))
+	part(root, sphere_mesh(0.22, 8, 4), SACK, Vector3(3.6, 0.75, 3.9))
+	for x: float in [-0.12, 0.12]:
+		part(root, sphere_mesh(0.08, 6, 3), SACK, Vector3(3.6 + x, 0.97, 3.9))
+	box_collision(root, Vector3(9.0, 4.0, 6.0), Vector3(0, 2.0, 0))
+	bulb_line(bulbs, Vector3(-4.5, 4.0, 3.12), Vector3(4.5, 4.0, 3.12), 16, 0.12)
+
+
+## กวางเรนเดียร์ 1 ตัว หันหน้า +x
+static func reindeer(parent: Node3D, pos: Vector3) -> void:
+	var r: Node3D = Node3D.new()
+	r.position = pos
+	parent.add_child(r)
+	part(r, box_mesh(Vector3(0.9, 0.42, 0.34)), REINDEER, Vector3(0, 0.95, 0))
+	part(r, box_mesh(Vector3(0.18, 0.5, 0.18)), REINDEER, Vector3(0.42, 1.25, 0), Vector3(0, 0, -20))
+	part(r, box_mesh(Vector3(0.36, 0.24, 0.22)), REINDEER, Vector3(0.6, 1.5, 0))
+	part(r, sphere_mesh(0.06, 6, 3), INK, Vector3(0.79, 1.5, 0))
+	for z: float in [-0.08, 0.08]:
+		part(r, sphere_mesh(0.03, 6, 3), INK, Vector3(0.68, 1.56, z * 1.3))
+		part(r, box_mesh(Vector3(0.05, 0.32, 0.05)), WOOD, Vector3(0.52, 1.78, z), Vector3(0, 0, -15))
+		part(r, box_mesh(Vector3(0.18, 0.05, 0.05)), WOOD, Vector3(0.52, 1.85, z * 2.2))
+	part(r, sphere_mesh(0.08, 6, 3), SNOW, Vector3(-0.47, 1.05, 0))
+	part(r, torus_mesh(0.12, 0.2), RED, Vector3(0.42, 1.15, 0), Vector3(0, 0, 70))
+	part(r, sphere_mesh(0.06, 6, 3), YELLOW, Vector3(0.5, 1.02, 0))
+	for x: float in [-0.35, 0.35]:
+		for z: float in [-0.12, 0.12]:
+			part(r, box_mesh(Vector3(0.08, 0.75, 0.08)), REINDEER, Vector3(x, 0.37, z))
+
+
+## เลื่อนซานต้า + กวางเรนเดียร์ 4 ตัว ยาวรวม 7 เมตร หันหน้า +x
+static func sleigh(root: Node3D) -> void:
+	for z: float in [-0.5, 0.5]:
+		part(root, box_mesh(Vector3(2.8, 0.08, 0.1)), YELLOW, Vector3(-2.1, 0.08, z))
+		part(root, box_mesh(Vector3(0.6, 0.08, 0.1)), YELLOW, Vector3(-0.55, 0.28, z), Vector3(0, 0, 40))
+		for x: float in [-3.0, -1.4]:
+			part(root, box_mesh(Vector3(0.08, 0.35, 0.08)), YELLOW, Vector3(x, 0.25, z))
+	part(root, box_mesh(Vector3(2.4, 0.7, 1.3)), RED, Vector3(-2.2, 0.75, 0))
+	part(root, box_mesh(Vector3(2.44, 0.12, 1.34)), YELLOW, Vector3(-2.2, 1.1, 0))
+	part(root, box_mesh(Vector3(0.6, 1.1, 1.3)), RED, Vector3(-3.2, 1.25, 0))
+	part(root, box_mesh(Vector3(0.3, 0.7, 1.3)), RED, Vector3(-0.95, 1.05, 0), Vector3(0, 0, -25))
+	part(root, sphere_mesh(0.55, 10, 6), SACK, Vector3(-2.7, 1.5, 0))
+	part(root, box_mesh(Vector3(0.4, 0.4, 0.4)), MINT, Vector3(-2.2, 1.35, 0.3), Vector3(0, 25, 0))
+	part(root, box_mesh(Vector3(0.35, 0.35, 0.35)), YELLOW, Vector3(-2.0, 1.3, -0.3), Vector3(0, -15, 0))
+	for x: float in [0.4, 2.2]:
+		for z: float in [-0.45, 0.45]:
+			reindeer(root, Vector3(x, 0, z))
+	for z: float in [-0.45, 0.45]:
+		var a: Vector3 = Vector3(-0.9, 1.05, z)
+		var b: Vector3 = Vector3(2.7, 1.15, z)
+		var rein: MeshInstance3D = part(root, box_mesh(Vector3(a.distance_to(b), 0.03, 0.03)), INK, (a + b) * 0.5)
+		rein.rotation.z = atan2(b.y - a.y, b.x - a.x)
+	box_collision(root, Vector3(7.0, 1.8, 1.8), Vector3(-0.3, 0.9, 0))
+
+
+## กองของขวัญยักษ์ สูง 3.5 เมตร
+static func gift_pile(root: Node3D) -> void:
+	var gifts: Array = [
+		[Vector3(-0.8, 0, -0.5), 1.5, RED, YELLOW, 10.0], [Vector3(0.9, 0, -0.3), 1.4, BLUE, CREAM, -15.0],
+		[Vector3(0.0, 0, 0.9), 1.3, MINT, RED, 25.0], [Vector3(-0.3, 1.4, -0.2), 1.2, PINK, CREAM, -5.0],
+		[Vector3(0.7, 1.35, 0.5), 0.9, YELLOW, RED, 30.0], [Vector3(0.0, 2.55, 0.0), 0.85, CREAM, RED, 15.0],
+	]
+	for g: Array in gifts:
+		var s: float = g[1]
+		var holder: Node3D = Node3D.new()
+		holder.position = (g[0] as Vector3) + Vector3(0, s * 0.5, 0)
+		holder.rotation_degrees.y = g[4]
+		root.add_child(holder)
+		part(holder, box_mesh(Vector3(s, s, s)), g[2], Vector3.ZERO)
+		part(holder, box_mesh(Vector3(s + 0.02, s + 0.02, s * 0.16)), g[3], Vector3.ZERO)
+		part(holder, box_mesh(Vector3(s * 0.16, s + 0.02, s + 0.02)), g[3], Vector3.ZERO)
+	part(root, torus_mesh(0.1, 0.22), RED, Vector3(-0.15, 3.42, 0.0), Vector3(0, 0, 60))
+	part(root, torus_mesh(0.1, 0.22), RED, Vector3(0.15, 3.42, 0.0), Vector3(0, 0, -60))
+	box_collision(root, Vector3(3.2, 3.0, 2.8), Vector3(0, 1.5, 0))
+
+
+## ตู้ไปรษณีย์ส่งจดหมายถึงซานต้า หน้าหัน +z
+static func mailbox(root: Node3D) -> void:
+	part(root, box_mesh(Vector3(0.4, 0.4, 0.4)), INK, Vector3(0, 0.2, 0))
+	part(root, box_mesh(Vector3(0.8, 1.1, 0.6)), RED, Vector3(0, 0.95, 0))
+	part(root, cylinder_mesh(0.4, 0.4, 0.6, 12), RED, Vector3(0, 1.5, 0), Vector3(90, 0, 0))
+	part(root, box_mesh(Vector3(0.84, 0.08, 0.64)), YELLOW, Vector3(0, 1.0, 0))
+	part(root, box_mesh(Vector3(0.45, 0.06, 0.03)), INK, Vector3(0, 1.3, 0.31))
+	part(root, box_mesh(Vector3(0.3, 0.2, 0.02)), CREAM, Vector3(0, 0.75, 0.31))
+	part(root, box_mesh(Vector3(0.08, 2.4, 0.08)), WOOD_DARK, Vector3(1.0, 1.2, 0))
+	part(root, box_mesh(Vector3(1.9, 0.5, 0.06)), CREAM, Vector3(1.0, 2.35, 0))
+	part(root, box_mesh(Vector3(1.96, 0.56, 0.04)), RED, Vector3(1.0, 2.35, -0.04))
+	sign_label(root, "จดหมายถึงซานต้า", Vector3(1.0, 2.35, 0.04), 56)
+	var letters: Array = [[Vector3(-0.5, 0.03, 0.55), CREAM, 15.0], [Vector3(-0.3, 0.07, 0.7), PASTEL_BLUE, -20.0],
+		[Vector3(-0.6, 0.11, 0.75), PINK, 40.0], [Vector3(0.45, 0.03, 0.6), CREAM, -35.0]]
+	for l: Array in letters:
+		part(root, box_mesh(Vector3(0.32, 0.03, 0.22)), l[1], l[0], Vector3(0, l[2], 0))
+	box_collision(root, Vector3(0.9, 2.0, 0.7), Vector3(0, 1.0, 0))

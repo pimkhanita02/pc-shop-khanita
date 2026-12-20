@@ -52,6 +52,7 @@ func _initialize() -> void:
 	test_score_csv()
 	test_snow_town()
 	test_player_skins()
+	test_night_market()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -1237,9 +1238,9 @@ func test_snow_town() -> void:
 		var n: Node = town.get_node_or_null(g)
 		check(n != null and n.get_child_count() == int(groups[g]), "กลุ่ม %s มี %d มาร์กเกอร์" % [g, groups[g]])
 	var singles: Dictionary = {
-		"XmasTree": Vector3(0, 0, 12), "StreetStart": Vector3(-19, 0, 8), "StreetEnd": Vector3(19, 0, 8),
+		"XmasTree": Vector3(0, 0, 12), "StreetStart": Vector3(-35, 0, 8), "StreetEnd": Vector3(35, 0, 8),
 		"PathStart": Vector3(4.25, 0, 4), "PathEnd": Vector3(4.25, 0, 8),
-		"TownMin": Vector3(-20, 0, -14), "TownMax": Vector3(20, 0, 15),
+		"TownMin": Vector3(-36, 0, -14), "TownMax": Vector3(36, 0, 15),
 		"TrainStart": a, "TrainEnd": b, "ShopXmasTree": Vector3(-4.85, 0, 2.9),
 	}
 	for k: String in singles:
@@ -1363,3 +1364,118 @@ func test_player_skins() -> void:
 	sw.confirm()
 	check(got.size() == 1 and (got[0] as Dictionary).get("skin") == "miner", "กดเริ่มเล่นส่งตัวละครที่เลือก")
 	sw.free()
+
+
+# ---------- ตลาดนัดคริสต์มาสกลางคืน หมู่บ้านซานต้า ผู้คน (GDD 11.1.3) ----------
+func test_night_market() -> void:
+	print("ตลาดนัดคริสต์มาสกลางคืน")
+	# ฟ้ามืดตามเวลา: 0 ช่วงแรก เริ่มมืดที่ 35% ของวัน มืดสุดตอนหมดเวลา
+	check_eq(Dusk.amount(240.0, 240.0), 0.0, "ต้นวันยังสว่าง")
+	check_eq(Dusk.amount(240.0 * 0.66, 240.0), 0.0, "ผ่านไป 34% ยังไม่มืด")
+	check(Dusk.amount(120.0, 240.0) > 0.0 and Dusk.amount(120.0, 240.0) < 1.0, "กลางวันเริ่มมืดบางส่วน")
+	check(Dusk.amount(60.0, 240.0) > Dusk.amount(120.0, 240.0), "ยิ่งใกล้หมดเวลายิ่งมืด")
+	check_eq(Dusk.amount(0.0, 240.0), 1.0, "หมดเวลามืดสุด")
+	check_eq(Dusk.amount(-5.0, 240.0), 1.0, "เวลาติดลบไม่เกิน 1")
+	check_eq(Dusk.amount(10.0, 0.0), 0.0, "ความยาววัน 0 ไม่มืด")
+	check(is_equal_approx(Dusk.sun_factor(1.0), 0.55) and is_equal_approx(Dusk.ambient_factor(1.0), 0.7), "มืดสุด: แดด 55% แสงรอบตัว 70%")
+	check(Dusk.sky_top(1.0).is_equal_approx(Color("2A2C5C")) and Dusk.sky_horizon(1.0).is_equal_approx(Color("8C73A0")), "สีฟ้ากลางคืนตาม GDD")
+	check(Dusk.sky_top(0.0).is_equal_approx(Dusk.SKY_TOP_DAY), "กลางวันใช้สีฟ้าเดิม")
+
+	# แสงของฉากโลก: มืดตามเวลา + ไฟดับคูณเพิ่ม
+	var w: Node3D = (load("res://scenes/world/shop_world.tscn") as PackedScene).instantiate()
+	var sun: DirectionalLight3D = w.get_node("Sun")
+	var env: Environment = (w.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var sun0: float = sun.light_energy
+	var amb0: float = env.ambient_light_energy
+	w.set_dusk(1.0)
+	check(is_equal_approx(sun.light_energy, sun0 * 0.55), "ฉากโลก: มืดสุดแดดเหลือ 55%")
+	check(is_equal_approx(env.ambient_light_energy, amb0 * 0.7), "ฉากโลก: มืดสุดแสงรอบตัวเหลือ 70%")
+	check((env.sky.sky_material as ProceduralSkyMaterial).sky_top_color.is_equal_approx(Color("2A2C5C")), "ฉากโลก: ฟ้ากลางคืน")
+	w.set_blackout(true)
+	check(is_equal_approx(sun.light_energy, sun0 * 0.55 * 0.3), "ไฟดับตอนมืด: คูณกันเพิ่ม")
+	w.set_blackout(false)
+	w.set_dusk(0.0)
+	check(is_equal_approx(sun.light_energy, sun0) and is_equal_approx(env.ambient_light_energy, amb0), "วันใหม่กลับสว่างเหมือนเดิม")
+
+	# เส้นทางคนเดิน
+	var sq: Array = [Vector3(0, 0, 0), Vector3(4, 0, 0), Vector3(4, 0, 2), Vector3(0, 0, 2)]
+	check(is_equal_approx(WalkRoute.length(sq), 12.0), "ความยาวรอบเส้นทาง (รวมช่วงกลับจุดแรก)")
+	check(WalkRoute.position_at(sq, 2.0).is_equal_approx(Vector3(2, 0, 0)), "เดิน 2 เมตรอยู่กลางช่วงแรก")
+	check(WalkRoute.position_at(sq, 5.0).is_equal_approx(Vector3(4, 0, 1)), "เลี้ยวเข้าช่วงที่ 2")
+	check(WalkRoute.position_at(sq, 13.0).is_equal_approx(Vector3(1, 0, 0)), "ครบรอบแล้ววนต่อ")
+	check(WalkRoute.position_at(sq, -1.0).is_equal_approx(Vector3(0, 0, 1)), "ระยะติดลบวนย้อน")
+	check(is_equal_approx(WalkRoute.heading_at(sq, 1.0), atan2(1.0, 0.0)), "หันไปทาง +x ในช่วงแรก")
+	check(is_equal_approx(WalkRoute.heading_at(sq, 5.0), 0.0), "หันไปทาง +z ในช่วงที่ 2")
+	check(is_equal_approx(WalkRoute.start_offset(sq, 1, 3), 4.0), "3 คนเริ่มห่างกันเท่า ๆ กัน")
+	check_eq(WalkRoute.length([Vector3.ZERO]), 0.0, "จุดเดียวไม่มีเส้นทาง")
+	check(is_equal_approx(WalkRoute.SPEED, 1.2), "เดิน 1.2 เมตร/วินาที")
+
+	# มาร์กเกอร์ตาม GDD
+	var town: Node3D = w.get_node("SnowTown")
+	var stall_x: Array[float] = [-7.4, -3.4, 3.4, 6.4, 22.0, 25.2]
+	var stalls: Node = town.get_node_or_null("Stalls")
+	check(stalls != null and stalls.get_child_count() == 6, "ซุ้มขายของ 6 ซุ้ม")
+	if stalls != null:
+		for i: int in mini(stalls.get_child_count(), 6):
+			var s: Node3D = stalls.get_child(i)
+			check(s.position.is_equal_approx(Vector3(stall_x[i], 0, 10.8)) and is_equal_approx(absf(s.rotation_degrees.y), 180.0), "%s อยู่ที่ x %s หันเข้าถนน" % [s.name, stall_x[i]])
+	var singles: Dictionary = {
+		"IceRink": Vector3(28, 0, 0), "Carousel": Vector3(28, 0, -9.5), "ToyFactory": Vector3(-28, 0, -8.5),
+		"SantaSleigh": Vector3(-30, 0, 1.5), "GiftPile": Vector3(-21.5, 0, -6), "SantaMailbox": Vector3(-22, 0, 6),
+		"ElfHouses/ElfHouse1": Vector3(-31, 0, 12), "ElfHouses/ElfHouse2": Vector3(-25, 0, 12),
+	}
+	for k: String in singles:
+		var m: Node = town.get_node_or_null(k)
+		check(m is Marker3D and (m as Node3D).position.is_equal_approx(singles[k]), "มาร์กเกอร์ %s อยู่ที่ %s" % [k, str(singles[k])])
+	for r: String in ["Route1", "Route2", "Route3"]:
+		check((town.call("route_points", r) as Array).size() >= 4, "เส้นทาง %s มีจุดอย่างน้อย 4 จุด" % r)
+
+	# สร้างเมือง
+	town.call("build")
+	check_eq((town.get("people") as Array).size(), 6, "คนเดินถนน 6 คน")
+	var people_ok: bool = true
+	for p: Dictionary in town.get("people"):
+		var n: Node3D = p["node"]
+		if not n.find_children("*", "CollisionShape3D", true, false).is_empty():
+			people_ok = false
+		var ap: AnimationPlayer = n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if ap == null or ap.current_animation != "walk":
+			people_ok = false
+	check(people_ok, "คนเดินถนนเล่นท่า walk และไม่มีกล่องชน")
+	check_eq((town.get("sliders") as Array).size(), 3, "ตุ๊กตาหิมะไถลในลาน 3 ตัว")
+	var slide_ok: bool = true
+	for s: Node3D in town.get("sliders"):
+		if not s.find_children("*", "CollisionShape3D", true, false).is_empty():
+			slide_ok = false
+		if absf(s.position.x) > 5.5 or absf(s.position.z) > 3.5:
+			slide_ok = false
+	check(slide_ok, "ตุ๊กตาหิมะไถลอยู่ในลาน และไม่มีกล่องชน")
+	var spinner: Node3D = town.get("carousel_spinner")
+	check(spinner != null and (town.get("carousel_horses") as Array).size() == 6, "ม้าหมุนมีม้า 6 ตัว")
+	var p0: Vector3 = (town.get("people")[0]["node"] as Node3D).position
+	var r0: float = spinner.rotation.y if spinner != null else 0.0
+	town.call("_process", 1.0)
+	check(not (town.get("people")[0]["node"] as Node3D).position.is_equal_approx(p0), "คนเดินถนนขยับตามเวลา")
+	check(spinner != null and is_equal_approx(spinner.rotation.y - r0, 0.3), "ม้าหมุนหมุน 0.3 เรเดียน/วินาที")
+	var shapes: Array[Node] = town.find_children("*", "CollisionShape3D", true, false)
+	var all_box: bool = true
+	for s: Node in shapes:
+		if not ((s as CollisionShape3D).shape is BoxShape3D):
+			all_box = false
+	check(all_box, "กล่องชนทั้งเมือง (รวมส่วนใหม่) เป็น BoxShape3D")
+	var labels: Array[Node] = town.find_children("*", "Label3D", true, false)
+	var font_ok: bool = labels.size() >= 8
+	for l: Node in labels:
+		if (l as Label3D).font == null or not (l as Label3D).font.resource_path.begins_with("res://Game-Asset/Font/"):
+			font_ok = false
+	check(font_ok, "ป้าย Label3D ทุกป้ายใช้ฟอนต์ไทยของโปรเจกต์")
+	check(town.find_children("*", "OmniLight3D", true, false).is_empty(), "ไม่มีไฟจริงเพิ่ม")
+	# หิมะทั้งหมดไม่เกิน 1,350 เกล็ด
+	var flakes: int = 0
+	for n: String in ["Snowfall", "SnowfallInside", "SnowTown/SnowfallWest", "SnowTown/SnowfallEast"]:
+		var cp: CPUParticles3D = w.get_node_or_null(n) as CPUParticles3D
+		check(cp != null, "มีหิมะ %s" % n)
+		if cp != null:
+			flakes += cp.amount
+	check(flakes <= 1350, "เกล็ดหิมะรวม %d ไม่เกิน 1,350" % flakes)
+	w.free()

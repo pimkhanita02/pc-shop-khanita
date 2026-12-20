@@ -198,19 +198,37 @@ func show_floating_text(at: Vector3, text: String, color: Color = Color("2E9A6E"
 	tw.chain().tween_callback(l.queue_free)
 
 
-# ---------- ไฟดับ (GDD หัวข้อ 16.2) ----------
+# ---------- ไฟดับ (GDD หัวข้อ 16.2) และฟ้ามืดตามเวลา (GDD หัวข้อ 11.1.3) ----------
 
 ## แสงที่เหลือตอนไฟดับ (ประมาณ 30%)
 const BLACKOUT_LIGHT: float = 0.3
 
 var _light_saved: bool = false
 var _sun_energy: float = 1.0
+var _sun_color: Color = Color.WHITE
 var _ambient_energy: float = 1.0
 var _sky_energy: float = 1.0
+var _blackout: bool = false
+## ความมืดตามเวลา 0–1 (Dusk.amount)
+var dusk: float = 0.0
 
 
 ## ไฟดับ = แสงในร้านหรี่เหลือประมาณ 30% / ไฟมา = กลับเหมือนเดิม
 func set_blackout(on: bool) -> void:
+	_blackout = on
+	_apply_light()
+
+
+## ฟ้ามืดตามเวลาในเกม (0 = กลางวัน, 1 = หมดเวลา)
+func set_dusk(value: float) -> void:
+	value = clampf(value, 0.0, 1.0)
+	if absf(value - dusk) < 0.002 and _light_saved:
+		return
+	dusk = value
+	_apply_light()
+
+
+func _apply_light() -> void:
 	var sun: DirectionalLight3D = get_node_or_null("Sun") as DirectionalLight3D
 	var env_node: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if sun == null or env_node == null or env_node.environment == null:
@@ -218,10 +236,17 @@ func set_blackout(on: bool) -> void:
 	var env: Environment = env_node.environment
 	if not _light_saved:
 		_sun_energy = sun.light_energy
+		_sun_color = sun.light_color
 		_ambient_energy = env.ambient_light_energy
 		_sky_energy = env.background_energy_multiplier
 		_light_saved = true
-	var k: float = BLACKOUT_LIGHT if on else 1.0
-	sun.light_energy = _sun_energy * k
-	env.ambient_light_energy = _ambient_energy * k
+	var k: float = BLACKOUT_LIGHT if _blackout else 1.0
+	sun.light_energy = _sun_energy * k * Dusk.sun_factor(dusk)
+	sun.light_color = Dusk.sun_color(_sun_color, dusk)
+	env.ambient_light_energy = _ambient_energy * k * Dusk.ambient_factor(dusk)
 	env.background_energy_multiplier = _sky_energy * k
+	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial if env.sky != null else null
+	if sky_mat != null:
+		sky_mat.sky_top_color = Dusk.sky_top(dusk)
+		sky_mat.sky_horizon_color = Dusk.sky_horizon(dusk)
+		sky_mat.ground_horizon_color = Dusk.sky_horizon(dusk)
