@@ -55,6 +55,8 @@ var player: Dictionary = {}
 var session_id: String = ""
 ## เวลาเล่นจริงรวม (วินาที) ไม่นับตอนหยุดเกม
 var play_seconds: float = 0.0
+## แถวคะแนนทุกแถวของรอบเล่นนี้ ใช้ดาวน์โหลด CSV ตอนจบเกม (GDD 15.5.1) เก็บในเซฟ ล้างเมื่อเริ่มเกมใหม่
+var score_history: Array = []
 ## แถวคะแนนที่ยังส่งไม่สำเร็จ (GDD 15.4) เก็บในเซฟ ไม่ถูกล้างเมื่อเริ่มเกมใหม่
 var pending_scores: Array = []
 ## การตั้งค่าเปิด/ปิดเสียง (GDD 17.2) เก็บในเซฟ ไม่ถูกล้างเมื่อเริ่มเกมใหม่
@@ -94,6 +96,7 @@ func new_game() -> void:
 	player = {}
 	session_id = ""
 	play_seconds = 0.0
+	score_history = []
 	# pending_scores ไม่ล้าง: แถวที่ยังส่งไม่ได้ของรอบก่อนยังต้องส่งต่อ
 
 
@@ -135,6 +138,13 @@ func score_rows_for(summary: Dictionary) -> Array:
 	if result != "":
 		rows.append(ScoreRow.make(score_state(), true, result == "win"))
 	return rows
+
+
+## เก็บแถวที่เพิ่งสร้างไว้ในประวัติของรอบเล่นนี้ (ใช้ทำไฟล์ CSV)
+func record_score_rows(rows: Array) -> void:
+	for r: Variant in rows:
+		if r is Dictionary:
+			score_history.append(ScoreRow.normalize(r))
 
 
 static func _new_today() -> Dictionary:
@@ -236,6 +246,7 @@ func to_save_dict() -> Dictionary:
 		"player": player.duplicate(),
 		"session_id": session_id,
 		"play_seconds": play_seconds,
+		"score_history": score_history.duplicate(true),
 		"pending_scores": pending_scores.duplicate(true),
 		"settings": {"sound_on": sound_on},
 	}
@@ -296,6 +307,7 @@ func apply_save_dict(d: Dictionary) -> bool:
 	}
 	session_id = String(d.get("session_id", ""))
 	play_seconds = maxf(float(d.get("play_seconds", 0.0)), 0.0)
+	score_history = _rows_from(d.get("score_history", []))
 	pending_scores = _rows_from(d.get("pending_scores", []))
 	sound_on = bool((d.get("settings", {}) as Dictionary).get("sound_on", true))
 	return true

@@ -49,6 +49,7 @@ func _initialize() -> void:
 	test_score_row()
 	test_pending_scores()
 	test_sound()
+	test_score_csv()
 
 	if _failures == 0:
 		print("ผ่าน %d ข้อตรวจ" % _checks)
@@ -1121,3 +1122,61 @@ func test_sound() -> void:
 	gs.free()
 	loaded.free()
 	again.free()
+
+
+# ---------- ดาวน์โหลดคะแนน CSV (GDD 15.5.1) ----------
+func test_score_csv() -> void:
+	print("ไฟล์ CSV คะแนนนักเรียน")
+	var path: String = "user://test_csv_save.json"
+	var gs: Node = new_game_state()
+	gs.start_session({"room": "ปวช.3/1", "student_no": 12, "nickname": "ต้น"})
+	check_eq(gs.score_history.size(), 0, "เริ่มรอบเล่นใหม่ ยังไม่มีแถว")
+	gs.record_score_rows(gs.score_rows_for(gs.end_day()))
+	check_eq(gs.score_history.size(), 1, "จบวัน 1 เก็บ 1 แถว")
+	gs.start_new_day()
+	gs.money = 120000
+	var end_rows: Array = gs.score_rows_for(gs.end_day())
+	gs.record_score_rows(end_rows)
+	check_eq(gs.score_history.size(), 3, "วันที่จบเกมเก็บเพิ่ม 2 แถว (จบวัน + จบเกม)")
+	check(bool(gs.score_history[2]["finished"]) and bool(gs.score_history[2]["won"]), "แถวสุดท้ายคือแถวจบเกมแบบชนะ")
+
+	var csv: String = ScoreCsv.make(gs.score_history)
+	check(csv.begins_with(ScoreCsv.BOM), "ไฟล์ขึ้นต้นด้วย BOM (Excel อ่านไทยได้)")
+	var lines: PackedStringArray = csv.trim_prefix(ScoreCsv.BOM).strip_edges().split("\r\n")
+	check_eq(lines.size(), 4, "หัวตาราง 1 บรรทัด + 3 แถว")
+	check_eq(lines[0], ",".join(PackedStringArray(ScoreRow.COLUMNS)), "หัวตารางตรงกับคอลัมน์ GDD 15.3 ตามลำดับ")
+	var first: PackedStringArray = lines[1].split(",")
+	check_eq(first.size(), ScoreRow.COLUMNS.size(), "แถวมีครบ 20 ช่อง")
+	check_eq(first[1], "ปวช.3/1", "ช่องห้อง")
+	check_eq(first[2], "12", "ช่องเลขที่")
+	check_eq(first[3], "ต้น", "ช่องชื่อเล่น")
+	check_eq(first[4], "1", "ช่องวัน")
+	check_eq(first[16], "false", "finished เป็น false")
+	check_eq(lines[3].split(",")[17], "true", "แถวจบเกม won เป็น true")
+	check_eq(ScoreCsv.make([]).trim_prefix(ScoreCsv.BOM).strip_edges(), lines[0], "ไม่มีแถว ได้แค่หัวตาราง")
+
+	# ข้อความพิเศษ
+	check_eq(ScoreCsv.cell("ต้น, เอ"), "\"ต้น, เอ\"", "มีจุลภาค ใส่ในเครื่องหมายคำพูด")
+	check_eq(ScoreCsv.cell("a\"b"), "\"a\"\"b\"", "มีเครื่องหมายคำพูด ใส่ซ้ำ 2 ตัว")
+	check_eq(ScoreCsv.cell("=1+1"), "'=1+1", "ขึ้นต้นด้วย = เติม ' กันเป็นสูตร")
+	check_eq(ScoreCsv.cell("-5"), "'-5", "ข้อความขึ้นต้นด้วย - เติม '")
+	check_eq(ScoreCsv.cell(-5), "-5", "ตัวเลขติดลบไม่เติม '")
+	check_eq(ScoreCsv.cell(true), "true", "true/false")
+
+	# ชื่อไฟล์
+	check_eq(ScoreCsv.file_name({"room": "ปวช.3/1", "student_no": 12, "nickname": "ต้น"}),
+		"คะแนน_ปวช.3-1_12_ต้น.csv", "ชื่อไฟล์เปลี่ยน / เป็น -")
+	check_eq(ScoreCsv.file_name({"room": "a:b", "student_no": 3, "nickname": "x?y*"}),
+		"คะแนน_a-b_3_x-y-.csv", "ตัวอักษรต้องห้ามในชื่อไฟล์เปลี่ยนเป็น -")
+
+	# เก็บในเซฟ / เริ่มเกมใหม่ล้าง
+	check(gs.save_game(path), "เซฟพร้อมประวัติคะแนน")
+	var loaded: Node = load("res://scripts/game_state.gd").new()
+	loaded.parts = gs.parts
+	check(loaded.load_game(path), "โหลดเซฟได้")
+	check_eq(loaded.score_history, gs.score_history, "ประวัติคะแนนกลับมาครบ ค่าตรงทุกช่อง")
+	loaded.start_session({"room": "ม.6/2", "student_no": 3, "nickname": "บี"})
+	check_eq(loaded.score_history.size(), 0, "เริ่มเกมใหม่ ล้างประวัติคะแนน")
+	gs.delete_save(path)
+	gs.free()
+	loaded.free()

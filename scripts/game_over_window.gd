@@ -2,12 +2,15 @@ extends CanvasLayer
 
 ## หน้าจบเกม (GDD หัวข้อ 10)
 ## ชนะ: "ร้านของคุณประสบความสำเร็จ!" / ครบ 10 วัน: สรุปผล เงินสูงสุด จำนวนเครื่องที่ขาย / ปุ่มเล่นใหม่
+## ปุ่มดาวน์โหลดคะแนนเป็น CSV (GDD หัวข้อ 15.5.1)
 
 signal closed
 signal play_again_pressed
 signal main_menu_pressed
 
-const WINDOW_SIZE: Vector2 = Vector2(680, 460)
+const WINDOW_SIZE: Vector2 = Vector2(680, 560)
+
+var csv_status: Label
 
 ## "win" หรือ "time_up" (จาก GameState.end_day())
 var result: String = "win"
@@ -46,6 +49,18 @@ func _ready() -> void:
 		UIStyle.OK_GREEN if GameState.profit_total >= 0 else UIStyle.ERROR_RED)
 	_row(grid, "ตอบคำถามถูก", "%d ข้อ" % GameState.quiz.quiz_correct, UIStyle.INK)
 
+	var csv_button: Button = Button.new()
+	csv_button.name = "CsvButton"
+	csv_button.text = "ดาวน์โหลดคะแนน (.csv)"
+	csv_button.focus_mode = Control.FOCUS_NONE
+	csv_button.custom_minimum_size = Vector2(0, 52)
+	csv_button.pressed.connect(download_csv)
+	vbox.add_child(csv_button)
+	csv_status = UIStyle.label("", 17, UIStyle.MUTED)
+	csv_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	csv_status.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	vbox.add_child(csv_status)
+
 	var spacer: Control = Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(spacer)
@@ -78,6 +93,40 @@ func _row(grid: GridContainer, title: String, value: String, color: Color) -> vo
 	var v: Label = UIStyle.label(value, 21, color, true)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	grid.add_child(v)
+
+
+## เว็บ: ให้เบราว์เซอร์ดาวน์โหลดไฟล์ / exe: บันทึกที่ Desktop (ไม่มีใช้ Documents)
+func download_csv() -> void:
+	var text: String = ScoreCsv.make(GameState.score_history)
+	var csv_name: String = ScoreCsv.file_name(GameState.player)
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), csv_name, "text/csv")
+		_show_csv_status("ดาวน์โหลดแล้ว: %s (ดูในโฟลเดอร์ Downloads)" % csv_name, UIStyle.OK_GREEN)
+		return
+	var dir: String = OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP)
+	if dir == "" or not DirAccess.dir_exists_absolute(dir):
+		dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	save_csv_to(dir)
+
+
+## เขียนไฟล์ CSV ลงโฟลเดอร์ที่กำหนด แสดงผลใต้ปุ่ม คืน path ของไฟล์ ("" ถ้าเขียนไม่ได้)
+func save_csv_to(dir: String) -> String:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path: String = dir.path_join(ScoreCsv.file_name(GameState.player))
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		_show_csv_status("บันทึกไฟล์ไม่ได้ ลองกดอีกครั้ง", UIStyle.ERROR_RED)
+		return ""
+	file.store_string(ScoreCsv.make(GameState.score_history))
+	file.close()
+	_show_csv_status("บันทึกแล้วที่ " + path, UIStyle.OK_GREEN)
+	return path
+
+
+func _show_csv_status(text: String, color: Color) -> void:
+	if csv_status != null:
+		csv_status.text = text
+		csv_status.add_theme_color_override("font_color", color)
 
 
 func close() -> void:

@@ -292,7 +292,9 @@ func end_day() -> void:
 	var summary: Dictionary = GameState.end_day()
 	Sound.play_sfx("day_end")
 	# ส่งคะแนนก่อนแสดงหน้าสรุปวัน (GDD 15.3) ส่งเบื้องหลัง ไม่ทำให้เกมค้าง
-	ScoreSender.submit(GameState.score_rows_for(summary))
+	var score_rows: Array = GameState.score_rows_for(summary)
+	GameState.record_score_rows(score_rows)  # เก็บไว้ทำไฟล์ CSV ตอนจบเกม (GDD 15.5.1)
+	ScoreSender.submit(score_rows)
 	var result: String = String(summary["result"])
 	if result != "":
 		# เกมจบแล้ว: ลบเซฟ ปุ่ม "เล่นต่อ" ที่เมนูหลักจะกดไม่ได้
@@ -582,4 +584,20 @@ func debug_game_over() -> void:
 	GameState.max_money = 104500
 	GameState.pcs_sold = 9
 	GameState.day = 7
+	GameState.player = {"room": "ปวช.3/1", "student_no": 12, "nickname": "ต้น"}
+	GameState.score_history = []
+	for d: int in range(1, 8):
+		var row: Dictionary = ScoreRow.make(GameState.score_state(), false, false)
+		row["day"] = d
+		GameState.score_history.append(row)
+	GameState.score_history.append(ScoreRow.make(GameState.score_state(), true, true))
 	show_game_over("win")
+
+
+## หน้าจบเกมหลังกดปุ่มดาวน์โหลดคะแนน (เขียนไฟล์ลงโฟลเดอร์ทดสอบใน user:// ไม่เขียนลง Desktop จริง)
+func debug_game_over_csv() -> void:
+	debug_game_over()
+	await get_tree().process_frame
+	for c: Node in get_children():
+		if c.has_method("save_csv_to"):
+			c.call("save_csv_to", ProjectSettings.globalize_path("user://csv_test"))
