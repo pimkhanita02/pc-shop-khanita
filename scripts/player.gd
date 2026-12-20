@@ -25,6 +25,8 @@ var _gravity: float = float(ProjectSettings.get_setting("physics/3d/default_grav
 var _anim: AnimationPlayer = null
 var _bob_time: float = 0.0
 var _walking: bool = false
+## ตัวละครที่ใส่อยู่ (รหัสจาก PlayerSkins)
+var skin: String = PlayerSkins.DEFAULT
 
 @onready var visual: Node3D = $Visual
 @onready var model: Node3D = $Visual/Model
@@ -56,7 +58,7 @@ func set_skin(skin_id: String) -> void:
 		path = PlayerSkins.model_path(PlayerSkins.DEFAULT)
 	var vis: Node3D = get_node("Visual") as Node3D
 	var old: Node3D = vis.get_node_or_null("Model") as Node3D
-	if old != null and old.scene_file_path == path:
+	if old != null and old.scene_file_path == path and skin == PlayerSkins.or_default(skin_id):
 		return
 	var scene: PackedScene = load(path) as PackedScene
 	if scene == null:
@@ -69,6 +71,9 @@ func set_skin(skin_id: String) -> void:
 		old.queue_free()
 	vis.add_child(new_model)
 	model = new_model
+	skin = PlayerSkins.or_default(skin_id) if ResourceLoader.exists(PlayerSkins.model_path(skin_id)) else PlayerSkins.DEFAULT
+	if PlayerSkins.outfit(skin) == "santa":
+		TownProps.santa_outfit(new_model)
 	_setup_anim()
 
 

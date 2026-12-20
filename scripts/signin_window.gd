@@ -9,7 +9,7 @@ signal closed
 ## กด "เริ่มเล่น" แล้ว (info = PlayerInfo.make(...))
 signal confirmed(info: Dictionary)
 
-const WINDOW_SIZE: Vector2 = Vector2(620, 600)
+const WINDOW_SIZE: Vector2 = Vector2(700, 600)
 
 var room_edit: LineEdit
 var no_edit: LineEdit
@@ -99,7 +99,7 @@ func _skin_row(parent: VBoxContainer) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(0, 50)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", 17)
 		UIStyle.make_toggle(b)
 		b.button_group = group
 		b.button_pressed = id == skin

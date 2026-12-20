@@ -1289,14 +1289,15 @@ func test_snow_town() -> void:
 # ---------- เลือกตัวละครผู้เล่น (GDD 15.2) ----------
 func test_player_skins() -> void:
 	print("เลือกตัวละครผู้เล่น")
-	check_eq(PlayerSkins.IDS.size(), 4, "มีตัวละคร 4 ตัว")
+	check_eq(PlayerSkins.IDS.size(), 5, "มีตัวละคร 5 ตัว")
 	check_eq(PlayerSkins.DEFAULT, "default", "ค่าเริ่มต้นเป็นช่างคอม")
-	var names: Dictionary = {"default": "ช่างคอม", "dino": "ไดโนเสาร์", "miner": "นักขุดแร่", "hero": "ฮีโร่แดง"}
+	var names: Dictionary = {"default": "ช่างคอม", "dino": "ไดโนเสาร์", "miner": "นักขุดแร่", "hero": "ฮีโร่แดง", "santa": "ซานต้า"}
 	var paths: Dictionary = {
 		"default": "res://Game-Asset/Model/characters/player.glb",
 		"dino": "res://Game-Asset/newModel/GreenDinosaur.glb",
 		"miner": "res://Game-Asset/newModel/MinerMan.glb",
 		"hero": "res://Game-Asset/newModel/SpiderBoy.glb",
+		"santa": "res://Game-Asset/Model/characters/player.glb",
 	}
 	for id: String in names:
 		check_eq(PlayerSkins.display_name(id), names[id], "ชื่อบนปุ่ม %s" % id)
@@ -1345,6 +1346,18 @@ func test_player_skins() -> void:
 	check_eq(p.get_node("Visual").get_child_count(), 1, "โมเดลเก่าถูกเอาออก")
 	var ap2: AnimationPlayer = p.get("_anim")
 	check(ap2 != null and ap2.current_animation == "idle", "โมเดลใหม่เล่นท่า idle")
+	# ซานต้า: โมเดลช่างคอม + ชุดซานต้าติดกับส่วนของโมเดล
+	p.call("set_skin", "santa")
+	var sm: Node3D = p.get_node("Visual/Model")
+	check(sm.scene_file_path == paths["default"] and p.get("skin") == "santa", "ซานต้าใช้โมเดลช่างคอม")
+	check(sm.find_child("SantaOutfit", true, false) != null, "ซานต้าใส่ชุด (หมวก เครา เสื้อคลุม)")
+	var arm: Node = sm.find_child("arm_L", true, false)
+	check(arm != null and arm.get_child_count() >= 2, "แขนเสื้อติดกับแขนจึงขยับตามท่าเดิน")
+	check(sm.find_children("*", "CollisionShape3D", true, false).is_empty(), "ชุดซานต้าไม่มีกล่องชน")
+	check_eq(PlayerSkins.outfit("santa"), "santa", "ซานต้ามีชุดสวมทับ")
+	check_eq(PlayerSkins.outfit("default"), "", "ช่างคอมไม่มีชุดสวมทับ")
+	p.call("set_skin", "default")
+	check((p.get_node("Visual/Model") as Node).find_child("SantaOutfit", true, false) == null, "กลับเป็นช่างคอมแล้วถอดชุด")
 	p.call("set_skin", "alien")
 	check_eq((p.get_node("Visual/Model") as Node).scene_file_path, paths["default"], "รหัสแปลก → กลับเป็นช่างคอม")
 	p.free()
@@ -1354,7 +1367,7 @@ func test_player_skins() -> void:
 	root.add_child(sw)
 	if (sw.get("skin_buttons") as Dictionary).is_empty():
 		sw.call("_ready")
-	check_eq((sw.get("skin_buttons") as Dictionary).size(), 4, "หน้าลงชื่อมีปุ่มตัวละคร 4 ปุ่ม")
+	check_eq((sw.get("skin_buttons") as Dictionary).size(), 5, "หน้าลงชื่อมีปุ่มตัวละคร 5 ปุ่ม")
 	check_eq(sw.get("skin"), "default", "หน้าลงชื่อเริ่มที่ช่างคอม")
 	var got: Array = []
 	sw.confirmed.connect(func(info: Dictionary) -> void: got.append(info))

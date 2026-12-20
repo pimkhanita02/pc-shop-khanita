@@ -167,3 +167,9 @@ func debug_signin() -> void:
 func debug_signin_skin() -> void:
 	debug_signin()
 	signin.select_skin("dino")
+
+
+## หน้าลงชื่อ เลือกตัวละครซานต้า
+func debug_signin_santa() -> void:
+	debug_signin()
+	signin.select_skin("santa")

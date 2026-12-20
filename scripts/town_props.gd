@@ -680,3 +680,42 @@ static func sparkle_trail(parent: Node3D, pos: Vector3) -> CPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(p)
 	return p
+
+
+## ชุดซานต้าสวมทับโมเดลช่างคอม (GDD 15.2) ติดกับส่วนของโมเดลจึงขยับตามท่าเดิน
+## ตำแหน่งวัดจาก player.glb (หัว y 1.15–1.75, ลำตัว y 0.5–1.0) พิกัดของแต่ละส่วน
+static func santa_outfit(model: Node3D) -> void:
+	var body: Node3D = model.find_child("body", true, false) as Node3D
+	if body != null:
+		var o: Node3D = Node3D.new()
+		o.name = "SantaOutfit"
+		body.add_child(o)
+		# เสื้อคลุมแดง ขอบขาว เข็มขัดดำหัวทอง
+		part(o, box_mesh(Vector3(0.54, 0.5, 0.36)), RED, Vector3(0, 0.77, 0.01))
+		part(o, box_mesh(Vector3(0.58, 0.08, 0.4)), SNOW, Vector3(0, 0.54, 0.01))
+		part(o, box_mesh(Vector3(0.09, 0.42, 0.02)), SNOW, Vector3(0, 0.8, 0.2))
+		part(o, box_mesh(Vector3(0.56, 0.07, 0.38)), INK, Vector3(0, 0.68, 0.01))
+		part(o, box_mesh(Vector3(0.12, 0.09, 0.03)), YELLOW, Vector3(0, 0.68, 0.21))
+		# เคราและหนวดขาว
+		part(o, box_mesh(Vector3(0.5, 0.26, 0.1)), SNOW, Vector3(0, 1.21, 0.32))
+		part(o, box_mesh(Vector3(0.34, 0.16, 0.1)), SNOW, Vector3(0, 1.04, 0.3))
+		part(o, box_mesh(Vector3(0.32, 0.07, 0.07)), SNOW, Vector3(0, 1.34, 0.34))
+		# หมวกแดงขอบขาว พู่ขาว
+		part(o, box_mesh(Vector3(0.76, 0.16, 0.76)), SNOW, Vector3(0, 1.69, 0.04))
+		part(o, cylinder_mesh(0.0, 0.34, 0.55, 10), RED, Vector3(0, 2.0, -0.02), Vector3(-25, 0, 0))
+		part(o, sphere_mesh(0.09, 8, 4), SNOW, Vector3(0, 2.25, -0.14))
+	# แขนเสื้อแดง ข้อมือขาว
+	for arm_name: String in ["arm_L", "arm_R"]:
+		var arm: Node3D = model.find_child(arm_name, true, false) as Node3D
+		if arm == null:
+			continue
+		var cx: float = -0.025 if arm_name == "arm_L" else 0.025
+		part(arm, box_mesh(Vector3(0.16, 0.36, 0.17)), RED, Vector3(cx, -0.16, 0))
+		part(arm, box_mesh(Vector3(0.17, 0.06, 0.18)), SNOW, Vector3(cx, -0.35, 0))
+	# กางเกงแดง รองเท้าบูตดำ
+	for leg_name: String in ["leg_L", "leg_R"]:
+		var leg: Node3D = model.find_child(leg_name, true, false) as Node3D
+		if leg == null:
+			continue
+		part(leg, box_mesh(Vector3(0.2, 0.3, 0.22)), RED, Vector3(0, -0.15, 0.0))
+		part(leg, box_mesh(Vector3(0.2, 0.2, 0.3)), INK, Vector3(0, -0.48, 0.03))

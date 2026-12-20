@@ -699,3 +699,7 @@ func debug_santa_inside() -> void:
 	GameState.time_left = 100.0
 	world.get_node("SnowTown").set("santa_time", 7.0)
 	player.call("tilt_camera", deg_to_rad(35.0))
+
+
+func debug_skin_santa() -> void:
+	_debug_skin("santa")
