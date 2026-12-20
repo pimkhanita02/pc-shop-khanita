@@ -244,7 +244,7 @@ func test_customer_offers() -> void:
 func test_questions_data() -> void:
 	print("คลังคำถาม")
 	var qs: Array = Quiz.load_questions()
-	check_eq(qs.size(), 30, "มี 30 ข้อ")
+	check_eq(qs.size(), 20, "มี 20 ข้อ")
 	var ids: Dictionary = {}
 	for q: Variant in qs:
 		var d: Dictionary = q
@@ -253,9 +253,9 @@ func test_questions_data() -> void:
 		var a: int = int(d["answer"])
 		check(a >= 0 and a <= 3, "ข้อ %s answer อยู่ในช่วง 0–3" % str(d["id"]))
 		ids[int(d["id"])] = true
-	check_eq(ids.size(), 30, "id ไม่ซ้ำกัน")
-	check_eq(String(qs[0]["question"]), "ชิ้นส่วนใดทำหน้าที่ประมวลผลคำสั่งหลักของคอมพิวเตอร์", "ข้อความข้อ 1")
-	check_eq(int(qs[29]["answer"]), 3, "เฉลยข้อ 30 คือ ง")
+	check_eq(ids.size(), 20, "id ไม่ซ้ำกัน")
+	check_eq(String(qs[0]["question"]), "ข้อใดเป็นอุปกรณ์รับข้อมูล (Input)", "ข้อความข้อ 1")
+	check_eq(int(qs[19]["answer"]), 0, "เฉลยข้อ 20 คือ ก")
 
 
 # ---------- พลังงาน ----------
@@ -310,14 +310,14 @@ func test_quiz() -> void:
 	var q: Quiz = Quiz.new(Quiz.load_questions())
 	q.shuffle(rng)
 	var seen: Dictionary = {}
-	for i: int in 30:
+	for i: int in 20:
 		var cur: Dictionary = q.current()
 		seen[int(cur["id"])] = true
 		q.answer(int(cur["answer"]))
 		q.next(rng)
-	check_eq(seen.size(), 30, "ถาม 30 ข้อแรกไม่ซ้ำกันเลย")
-	check_eq(q.quiz_correct, 30, "ตอบถูก 30 ข้อ นับ quiz_correct = 30")
-	check_eq(q.index, 0, "ครบ 30 ข้อแล้วสลับใหม่ เริ่มข้อแรก")
+	check_eq(seen.size(), 20, "ถาม 20 ข้อแรกไม่ซ้ำกันเลย")
+	check_eq(q.quiz_correct, 20, "ตอบถูก 20 ข้อ นับ quiz_correct = 20")
+	check_eq(q.index, 0, "ครบ 20 ข้อแล้วสลับใหม่ เริ่มข้อแรก")
 
 	# ตอบผิดต้องรอ 5 วินาที
 	var cur2: Dictionary = q.current()
@@ -325,7 +325,7 @@ func test_quiz() -> void:
 	check(not q.answer(wrong), "ตอบผิดได้ false")
 	check_eq(q.quiz_wrong, 1, "นับ quiz_wrong = 1")
 	check(not q.answer(int(cur2["answer"])), "ตอบซ้ำข้อเดิมไม่นับ")
-	check_eq(q.quiz_correct, 30, "ตอบซ้ำไม่เพิ่ม quiz_correct")
+	check_eq(q.quiz_correct, 20, "ตอบซ้ำไม่เพิ่ม quiz_correct")
 	check(not q.can_next(), "ตอบผิดแล้วยังไปข้อต่อไปไม่ได้")
 	q.tick(4.9)
 	check(not q.can_next(), "ผ่านไป 4.9 วินาทียังไปไม่ได้")
@@ -362,7 +362,7 @@ func test_game_state() -> void:
 	check_eq(gs.shelf_count(), 2, "ชั้นวางเริ่ม 2 ช่อง")
 	check(not gs.is_part_unlocked("cpu_a7"), "ชิ้นส่วนระดับ 2 ยังซื้อไม่ได้")
 	check(gs.is_part_unlocked("cpu_a3"), "ชิ้นส่วนระดับ 1 ซื้อได้")
-	check_eq(gs.quiz.questions.size(), 30, "โหลดคำถาม 30 ข้อ")
+	check_eq(gs.quiz.questions.size(), 20, "โหลดคำถาม 20 ข้อ")
 	for cat: String in BASIC:
 		gs.inventory[BASIC[cat]] = 1
 	var bad: Dictionary = gs.assemble(with_part(BASIC, "cpu", "cpu_b3"))
